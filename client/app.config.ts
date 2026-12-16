@@ -4,7 +4,7 @@ const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
 
 const config: ExpoConfig = {
   name: 'CALFIT',
-  slug: 'oneclub',
+  slug: 'calfit',
   version: '1.0.0',
   // The front-desk QR holds calfit://check-in?gym=…&t=…, so the phone's own camera app can open it here too.
   scheme: ['oneclub', 'calfit'],
@@ -12,12 +12,12 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'light',
   icon: './assets/icon.png',
   ios: {
-    bundleIdentifier: 'com.oneclub.mobile',
+    bundleIdentifier: 'com.calfit.app',
     supportsTablet: true,
     infoPlist: { LSApplicationQueriesSchemes: ['whatsapp', 'tel'] },
   },
   android: {
-    package: 'com.oneclub.mobile',
+    package: 'com.calfit.app',
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#B7A0FB' },
     // Expo push on Android needs a Firebase config file. Leave it unset to build without push.
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
