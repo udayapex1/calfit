@@ -1,11 +1,11 @@
 # Render Blueprint: Dashboard > New > Blueprint, then pick this repository. Render creates the API and its
 # database from this file. Values marked "sync: false" are asked for once in the Dashboard; never commit them.
-# If this backend lives in a subfolder of the repository (for example server/), set rootDir below to it.
+# The API lives in server/ (rootDir); the Expo app in client/ is not deployed here.
 services:
   - type: web
     name: calfit-api
     runtime: node
-    # rootDir: server
+    rootDir: server
     # free sleeps after ~15 idle minutes (the first request then takes ~1 minute, and the fee reminder job
     # does not run while asleep). Use starter or above for real users.
     plan: free
