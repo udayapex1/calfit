@@ -1,0 +1,22 @@
+
+# Environment variables and secrets
+.env
+.env.*
+/env
+
+# Allow a safe example configuration
+!.env.example
+
+# Dependencies and generated files
+node_modules/
+backup/
+
+backup/
+
+dist/
+coverage/
+*.log
+
+tsconfig.build.tsbuildinfo
+
+src/generated/

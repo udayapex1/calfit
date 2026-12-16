@@ -1,0 +1,2171 @@
+// A small in-memory stand-in for the backend, for developing screens without it. Not part of the app.
+//   npm run mock        then sign in with a test account (Expo Go). Adding a phone number is optional; the code is 123456
+// Test accounts named after these numbers are those people, already verified: 9000000001 owner, 9000000002 trainer,
+// 9000000003 member, 9000000005 owner of an expired gym. Any other name is a new person without a phone; adding
+// 9000000004 (Account > Add your mobile number) picks up a trainer invitation.
+import { createServer } from "node:http";
+import { randomBytes, randomUUID as uuid } from "node:crypto";
+
+const IST = 5.5 * 3600e3;
+const iso = (t = Date.now()) => new Date(t).toISOString();
+const today = () => iso(Date.now() + IST).slice(0, 10);
+const add = (d, n) => iso(Date.parse(d) + n * 864e5).slice(0, 10);
+const at = (d, hm = "07:10") => iso(Date.parse(`${d}T${hm}:00Z`) - IST);
+const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+class Fail extends Error {
+  constructor(status, code, message, details) {
+    super(message ?? code);
+    Object.assign(this, { status, code, details });
+  }
+}
+const mask = (p) => `${p.slice(0, 3)}******${p.slice(-4)}`;
+
+const db = {
+  users: [],
+  sessions: new Map(),
+  used: new Set(),
+  gyms: [],
+  ms: [],
+  checkins: [],
+  holidays: [],
+  plans: [],
+  fees: [],
+  templates: [],
+  assigned: [],
+  sent: [],
+  casts: [],
+  notes: [],
+  imports: [],
+  receipt: 0,
+};
+const user = (phone, name, username, dob = "1995-04-12") => {
+  const u = {
+    id: uuid(),
+    googleSub: null,
+    email: null,
+    phone,
+    name,
+    username,
+    bio: null,
+    privacy: "PUBLIC",
+    dob: name ? dob : null,
+    guardian: null,
+    createdAt: iso(),
+  };
+  db.users.push(u);
+  return u;
+};
+const gym = (name, over = {}) => {
+  const g = {
+    id: uuid(),
+    name,
+    description: "Strength floor, cardio deck and group classes.",
+    address: "12 AB Road, Vijay Nagar",
+    city: "Indore",
+    state: "Madhya Pradesh",
+    pincode: "452010",
+    latitude: 22.7533,
+    longitude: 75.8937,
+    checkInRadiusM: 150,
+    timezone: "Asia/Kolkata",
+    timings: Object.fromEntries(
+      ["mon", "tue", "wed", "thu", "fri", "sat"].map((d) => [
+        d,
+        [
+          ["06:00", "11:00"],
+          ["16:00", "22:00"],
+        ],
+      ]),
+    ),
+    logoUrl: null,
+    coverUrl: null,
+    isVerified: false,
+    status: "ACTIVE",
+    createdAt: iso(),
+    code: "ABC234",
+    sub: { status: "TRIAL", trialEndsAt: iso(Date.now() + 40 * 864e5) },
+    ...over,
+  };
+  db.gyms.push(g);
+  return g;
+};
+const join = (g, u, role, status = "ACTIVE", over = {}) => {
+  const m = {
+    id: uuid(),
+    gymId: g.id,
+    userId: u.id ?? null,
+    phone: u.phone,
+    typed: u.name,
+    role,
+    status,
+    addedAt: at(add(today(), -90)),
+    joinedAt: status === "ACTIVE" ? at(add(today(), -80)) : null,
+    removedAt: null,
+    whatsapp: false,
+    ...over,
+  };
+  db.ms.push(m);
+  return m;
+};
+const check = (m, d, source = "QR") => {
+  const c = {
+    id: uuid(),
+    gymId: m.gymId,
+    userId: m.userId,
+    memberId: m.id,
+    date: d,
+    at: at(d, `0${1 + (db.checkins.length % 8)}:1${db.checkins.length % 10}`),
+    source,
+    distanceM: source === "QR" ? 12 + (db.checkins.length % 60) : null,
+    voided: null,
+  };
+  db.checkins.push(c);
+  return c;
+};
+
+// Seed
+const owner = user("+919000000001", "Rahul Verma", "rahul.v"),
+  coach = user("+919000000002", "Asha Nair", "asha.fit"),
+  mem = user("+919000000003", "Priya Sharma", "priya_s");
+const expired = user("+919000000005", "Karan Mehta", "karan.m");
+const g1 = gym("Iron House"),
+  g2 = gym("Old Town Fitness", {
+    code: "XYZ789",
+    sub: { status: "TRIAL", trialEndsAt: iso(Date.now() - 864e5) },
+  });
+join(g1, owner, "OWNER");
+join(g2, expired, "OWNER");
+const mCoach = join(g1, coach, "TRAINER"),
+  mPriya = join(g1, mem, "MEMBER");
+join(g2, mem, "MEMBER");
+join(g2, coach, "TRAINER");
+const names = [
+  "Aman Gupta",
+  "Neha Joshi",
+  "Imran Khan",
+  "Sana Qureshi",
+  "Vikram Rao",
+  "Divya Patel",
+  "Rohit Jain",
+  "Meera Iyer",
+  "Arjun Singh",
+  "Kavya Reddy",
+  "Farhan Ali",
+  "Ishita Bose",
+];
+const many = names.map((n, i) =>
+  join(
+    g1,
+    user(`+9198765432${10 + i}`, n, n.toLowerCase().replace(" ", ".")),
+    "MEMBER",
+  ),
+);
+join(g1, { phone: "+919811111111", name: "Sameer Joshi" }, "MEMBER", "INVITED");
+join(g1, user("+919822222222", "Tara Dutt", "tara.d"), "MEMBER", "PENDING");
+join(g1, { phone: "+919000000004", name: "New Trainer" }, "TRAINER", "INVITED");
+for (const n of [12, 11, 10, 9, 8, 6, 5, 3, 2, 1])
+  check(mPriya, add(today(), -n));
+many.forEach((m, i) => {
+  for (let n = 0; n < 14; n++)
+    if ((i * 7 + n * 3) % 5 < 3 && i < 8)
+      check(m, add(today(), -n), i % 4 ? "QR" : "MANUAL");
+});
+db.holidays.push(
+  { id: uuid(), gymId: g1.id, date: add(today(), -4), reason: "Maintenance" },
+  { id: uuid(), gymId: g2.id, date: add(today(), -4), reason: null },
+  { id: uuid(), gymId: g1.id, date: add(today(), 12), reason: "Christmas" },
+);
+const plan = (name, durationDays, price) => {
+  const p = {
+    planId: uuid(),
+    gymId: g1.id,
+    name,
+    description: null,
+    durationDays,
+    price,
+    isActive: true,
+    createdAt: iso(),
+  };
+  db.plans.push(p);
+  return p;
+};
+const monthly = plan("Monthly", 30, 1200);
+plan("Quarterly", 90, 3200);
+plan("Annual", 365, 10500);
+const fee = (m, p, start, due, amount) => {
+  const f = {
+    id: uuid(),
+    gymId: m.gymId,
+    m,
+    p,
+    start,
+    end: add(start, p.durationDays - 1),
+    due,
+    amount,
+    waived: 0,
+    isWaived: false,
+    entries: [],
+    createdAt: iso(),
+  };
+  db.fees.push(f);
+  return f;
+};
+const pay = (f, amount, method, paidAt, note = null, extra = {}) => {
+  const e = {
+    paymentId: uuid(),
+    receiptNo: `${extra.kind === "REVERSAL" ? "X" : "R"}-${String(++db.receipt).padStart(6, "0")}`,
+    kind: "PAYMENT",
+    amount,
+    method,
+    paidAt,
+    note,
+    reversesReceiptNo: null,
+    reversed: false,
+    recordedById: owner.id,
+    ...extra,
+  };
+  f.entries.push(e);
+  return e;
+};
+pay(
+  fee(mPriya, monthly, add(today(), -48), add(today(), -48), 1200),
+  1200,
+  "UPI",
+  at(add(today(), -47)),
+);
+pay(
+  fee(mPriya, monthly, add(today(), -18), add(today(), 2), 1200),
+  600,
+  "CASH",
+  at(add(today(), -10)),
+);
+many.slice(0, 7).forEach((m, i) => {
+  const f = fee(
+    m,
+    monthly,
+    add(today(), -10 - i),
+    add(today(), i < 3 ? -3 - i : i),
+    1200,
+  );
+  if (i > 4) pay(f, 1200, "UPI", at(add(today(), -i)));
+});
+const tpl = (kind, title, by, body) => {
+  const t = {
+    templateId: uuid(),
+    gymId: g1.id,
+    kind,
+    title,
+    description: null,
+    createdBy: { userId: by.id, name: by.name },
+    createdAt: iso(),
+    updatedAt: iso(),
+    ...body,
+  };
+  db.templates.push(t);
+  return t;
+};
+const ex = (
+  dayLabel,
+  exerciseName,
+  sets,
+  reps,
+  restSeconds = 90,
+  notes = null,
+) => ({ dayLabel, exerciseName, sets, reps, restSeconds, notes });
+const w1 = tpl("WORKOUT", "Beginner full body", coach, {
+  description: "Three days a week, with a day of rest between.",
+  exercises: [
+    ex("Day 1", "Goblet squat", 3, "10-12"),
+    ex(
+      "Day 1",
+      "Bench press",
+      3,
+      "8-10",
+      120,
+      "Keep your shoulder blades back.",
+    ),
+    ex("Day 1", "Lat pulldown", 3, "10"),
+    ex("Day 2", "Romanian deadlift", 3, "8-10", 120),
+    ex("Day 2", "Overhead press", 3, "8"),
+  ],
+});
+tpl("WORKOUT", "Push day", owner, {
+  exercises: [ex("Day 1", "Bench press", 4, "6-8", 150)],
+});
+const meal = (
+  mealName,
+  timeOfDay,
+  description,
+  calories,
+  proteinG,
+  carbsG,
+  fatG,
+) => ({
+  dayLabel: null,
+  mealName,
+  timeOfDay,
+  description,
+  calories,
+  proteinG,
+  carbsG,
+  fatG,
+});
+const d1 = tpl("DIET", "Lean veg", coach, {
+  targetCalories: 1800,
+  meals: [
+    meal(
+      "Breakfast",
+      "08:00",
+      "Oats with milk, banana and peanuts",
+      420,
+      18,
+      58,
+      13,
+    ),
+    meal("Lunch", "13:00", "Dal, 2 roti, paneer and salad", 610, 32, 70, 21),
+    meal("Dinner", "20:00", "Curd rice and vegetables", 480, 16, 72, 12),
+  ],
+});
+db.assigned.push(
+  { trainer: mCoach.id, member: mPriya.id, at: iso() },
+  { trainer: mCoach.id, member: many[0].id, at: iso() },
+);
+const send = (m, t, by, over = {}) => {
+  const a = {
+    assignmentId: uuid(),
+    kind: t.kind,
+    planId: uuid(),
+    title: t.title,
+    status: "ACTIVE",
+    note: null,
+    startDate: null,
+    endDate: null,
+    sentAt: iso(),
+    viewedAt: null,
+    assignedBy: { userId: by.id, name: by.name },
+    m,
+    copy: structuredClone(t),
+    ...over,
+  };
+  db.sent.unshift(a);
+  return a;
+};
+send(mPriya, w1, coach, {
+  note: "Start light. Message me after the first week.",
+  startDate: add(today(), -5),
+  endDate: add(today(), 25),
+  sentAt: at(add(today(), -5)),
+});
+send(mPriya, d1, coach, { sentAt: at(add(today(), -5)) });
+const cast = (title, body, pinned, days = 0) => {
+  const b = {
+    broadcastId: uuid(),
+    gymId: g1.id,
+    title,
+    body,
+    pinnedUntil: pinned ? at(add(today(), 5), "00:00") : null,
+    recipientsCount: 15,
+    sentAt: iso(Date.now() - days * 864e5 - 36e5),
+    createdBy: { userId: owner.id, name: owner.name },
+  };
+  db.casts.unshift(b);
+  return b;
+};
+const note = (u, type, title, body, data) =>
+  db.notes.unshift({
+    id: uuid(),
+    userId: u.id,
+    type,
+    title,
+    body,
+    data,
+    gymId: data.gymId,
+    readAt: null,
+    createdAt: iso(Date.now() - 2 * 36e5),
+  });
+cast(
+  "New rowing machines",
+  "Two new rowers are on the cardio deck. Ask Asha for a quick intro.",
+  false,
+  3,
+);
+cast(
+  "Closed on Christmas",
+  "We are closed on 25 December.\nYour streak is safe.",
+  true,
+);
+note(mem, "BROADCAST", "Closed on Christmas", "We are closed on 25 December.", {
+  gymId: g1.id,
+  broadcastId: db.casts[0].broadcastId,
+});
+note(
+  mem,
+  "NEW_PLAN",
+  "New plan assigned",
+  "Your workout and diet plans are ready.",
+  { gymId: g1.id, memberId: mPriya.id },
+);
+
+// Views
+const BADGES = [7, 14, 30, 60, 100, 200, 365].map((n) => ({
+  code: `STREAK_${n}`,
+  name: `${n} Day Streak`,
+  description: `Checked in ${n} days in a row`,
+  threshold: n,
+}));
+function streak(userId) {
+  const days = [
+    ...new Set(
+      db.checkins
+        .filter((c) => c.userId === userId && !c.voided)
+        .map((c) => c.date),
+    ),
+  ].sort();
+  const gyms = db.ms
+    .filter(
+      (m) =>
+        m.userId === userId && m.role === "MEMBER" && m.status === "ACTIVE",
+    )
+    .map((m) => m.gymId);
+  const excused = (d) =>
+    gyms.length > 0 &&
+    gyms.every((g) => db.holidays.some((h) => h.gymId === g && h.date === d));
+  const missed = (a, b) =>
+    Array.from({ length: Math.max(0, gap(a, b) - 1) }, (_, i) =>
+      add(a, i + 1),
+    ).filter((d) => !excused(d));
+  let cur = 0,
+    best = 0,
+    start = null,
+    last = null,
+    rest = null;
+  const awarded = new Map();
+  for (const d of days) {
+    const miss = last ? missed(last, d) : [];
+    if (
+      !last ||
+      miss.length > 1 ||
+      (miss.length === 1 && rest && add(rest, 7) > miss[0])
+    ) {
+      cur = 1;
+      start = d;
+    } else {
+      cur++;
+      if (miss.length) rest = miss[0];
+    }
+    last = d;
+    best = Math.max(best, cur);
+    const b = BADGES.find((x) => x.threshold === cur);
+    if (b && !awarded.has(b.code))
+      awarded.set(b.code, { ...b, awardedAt: at(d) });
+  }
+  const miss = last ? missed(last, today()) : [];
+  const free = miss.length === 1 && (!rest || add(rest, 7) <= miss[0]);
+  const status = !last
+    ? "NONE"
+    : last === today()
+      ? "CHECKED_IN_TODAY"
+      : !miss.length || free
+        ? "ALIVE"
+        : "BROKEN";
+  const alive = status === "ALIVE" || status === "CHECKED_IN_TODAY",
+    n = alive ? cur : 0,
+    next = BADGES.find((b) => b.threshold > n && !awarded.has(b.code));
+  return {
+    status,
+    currentStreak: n,
+    longestStreak: best,
+    totalCheckIns: days.length,
+    lastCheckInDate: last,
+    streakStartDate: alive ? start : null,
+    checkedInToday: last === today(),
+    restDay: {
+      enabled: true,
+      pending: free,
+      availableFrom: rest && add(rest, 7) > today() ? add(rest, 7) : null,
+    },
+    badges: [...awarded.values()],
+    nextBadge: next ? { ...next, daysToGo: next.threshold - n } : null,
+  };
+}
+const readOnly = (g) =>
+  g.sub.status === "READ_ONLY" ||
+  (g.sub.status === "TRIAL" && Date.parse(g.sub.trialEndsAt) < Date.now());
+const subView = (g) => ({
+  status: readOnly(g) ? "READ_ONLY" : g.sub.status,
+  trialEndsAt: g.sub.trialEndsAt,
+  trialDaysLeft:
+    !readOnly(g) && g.sub.status === "TRIAL"
+      ? Math.ceil((Date.parse(g.sub.trialEndsAt) - Date.now()) / 864e5)
+      : null,
+  currentPeriodEnd: null,
+  graceEndsAt: null,
+  pricePerMonth: 499,
+  monthlyMessageLimit: 1000,
+});
+const gymView = (g, roles) => {
+  const { sub, code, ...rest } = g;
+  const role = ["OWNER", "TRAINER", "MEMBER"].find((r) => roles.includes(r));
+  return {
+    ...rest,
+    myRole: role,
+    myRoles: roles,
+    ...(role === "OWNER"
+      ? {
+          code,
+          pendingJoinRequests: db.ms.filter(
+            (m) => m.gymId === g.id && m.status === "PENDING",
+          ).length,
+          subscription: subView(g),
+        }
+      : {}),
+  };
+};
+const age = (d) => Math.floor(gap(d, today()) / 365.25);
+const profile = (u) => {
+  const minor = u.dob ? age(u.dob) < 18 : false,
+    v = u.guardian?.ok;
+  const step = !u.dob
+      ? "PROFILE_DETAILS"
+    : minor && !v
+      ? u.guardian
+        ? "GUARDIAN_VERIFICATION"
+        : "GUARDIAN_CONSENT"
+      : "DONE";
+  return {
+    id: u.id,
+    username: u.username,
+    name: u.name,
+    bio: u.bio,
+    privacy: minor ? "PRIVATE" : u.privacy,
+    dateOfBirth: u.dob,
+    ageGroup: u.dob ? (minor ? "MINOR" : "ADULT") : null,
+    profileCompleted: step === "DONE",
+    profileNextStep: step,
+    guardianConsent: {
+      required: minor,
+      status: !minor
+        ? "NOT_REQUIRED"
+        : v
+          ? "VERIFIED"
+          : u.guardian
+            ? "PENDING"
+            : "NOT_STARTED",
+      guardianPhoneMasked: u.guardian ? mask(u.guardian.phone) : null,
+    },
+  };
+};
+const who = (m) => db.users.find((u) => u.id === m.userId);
+const memberView = (m, full) => {
+  const u = who(m),
+    open = ["ACTIVE", "INVITED"].includes(m.status);
+  return {
+    memberId: m.id,
+    userId: m.userId,
+    status: m.status,
+    registered: !!u,
+    name: u?.name ?? m.typed,
+    username: u?.username ?? null,
+    avatarUrl: null,
+    phone: open ? m.phone : null,
+    phoneMasked: mask(m.phone),
+    joinedAt: m.joinedAt,
+    addedAt: m.addedAt,
+    whatsappConsent: m.whatsapp,
+    ...(full
+      ? {
+          approvedAt: m.joinedAt,
+          removedAt: m.removedAt,
+          whatsappConsentAt: null,
+        }
+      : {}),
+  };
+};
+const trainerView = (m) => ({
+  trainerId: m.id,
+  userId: m.userId,
+  status: m.status,
+  registered: !!m.userId,
+  name: who(m)?.name ?? m.typed,
+  username: who(m)?.username ?? null,
+  avatarUrl: null,
+  phone: m.phone,
+  phoneMasked: mask(m.phone),
+  joinedAt: m.joinedAt,
+  addedAt: m.addedAt,
+  removedAt: m.removedAt,
+  assignedMembers: db.assigned.filter((a) => a.trainer === m.id).length,
+});
+const feeView = (f, full, mine) => {
+  const paid = f.entries.reduce((a, e) => a + e.amount, 0),
+    balance = f.isWaived ? 0 : f.amount - paid;
+  return {
+    feeId: f.id,
+    plan: { planId: f.p.planId, name: f.p.name },
+    periodStart: f.start,
+    periodEnd: f.end,
+    dueDate: f.due,
+    amount: f.amount,
+    amountPaid: paid,
+    balance,
+    waivedAmount: f.waived,
+    status: f.isWaived
+      ? "WAIVED"
+      : balance <= 0
+        ? "PAID"
+        : f.due < today()
+          ? "OVERDUE"
+          : paid > 0
+            ? "PARTIAL"
+            : "PENDING",
+    paidAt: balance <= 0 && paid ? f.entries.at(-1).paidAt : null,
+    createdAt: f.createdAt,
+    ...(mine
+      ? {}
+      : {
+          memberId: f.m.id,
+          member: {
+            name: who(f.m)?.name ?? f.m.typed,
+            phone: f.m.phone,
+            phoneMasked: mask(f.m.phone),
+            status: f.m.status,
+          },
+        }),
+    ...(full ? { payments: f.entries } : {}),
+  };
+};
+const tplView = (t, full) => {
+  const { gymId, exercises, meals, targetCalories = null, ...rest } = t;
+  return {
+    ...rest,
+    itemCount: (exercises ?? meals).length,
+    ...(full ? (exercises ? { exercises } : { targetCalories, meals }) : {}),
+  };
+};
+const sentView = ({ m, copy, ...a }) => a;
+const myPlan = (a) => ({
+  ...sentView(a),
+  gym: {
+    gymId: a.m.gymId,
+    gymName: db.gyms.find((g) => g.id === a.m.gymId).name,
+  },
+});
+const castView = ({ gymId, ...b }) => ({ ...b, isPinned: !!b.pinnedUntil });
+const ciView = (c) => ({
+  checkInId: c.id,
+  gymId: c.gymId,
+  date: c.date,
+  checkedInAt: c.at,
+  source: c.source,
+  distanceM: c.distanceM,
+  voided: !!c.voided,
+});
+const page = (items, q, view = (x) => x) => {
+  const limit = Number(q.get("limit") ?? 50),
+    from = Number(q.get("cursor") ?? 0);
+  return {
+    items: items.slice(from, from + limit).map(view),
+    nextCursor: from + limit < items.length ? String(from + limit) : null,
+  };
+};
+const tokens = (u) => {
+  const t = {
+    accessToken: randomBytes(12).toString("hex"),
+    refreshToken: randomBytes(16).toString("hex"),
+    tokenType: "Bearer",
+    expiresIn: Number(process.env.TOKEN_SECONDS ?? 900),
+    refreshExpiresAt: iso(Date.now() + 30 * 864e5),
+  };
+  db.sessions.set(t.accessToken, {
+    u,
+    refresh: t.refreshToken,
+    exp: Date.now() + t.expiresIn * 1000,
+  });
+  link(u);
+  return t;
+};
+// Memberships prepared for a verified number join that person's account.
+const link = (u) => {
+  let n = 0;
+  if (u.phone)
+    for (const m of db.ms)
+      if (!m.userId && m.phone === u.phone) {
+        m.userId = u.id;
+        n++;
+        if (m.role === "MEMBER") {
+          m.status = "ACTIVE";
+          m.joinedAt = iso();
+        }
+      }
+  return n;
+};
+// The sub of an ID token. Test tokens are "fake-google:<name>[:<email>]"; a real Google token (from a development
+// build) is read without checking its signature, which only the real backend does.
+const googleIdentity = (idToken) => {
+  const fake = /^fake-google:([A-Za-z0-9_-]{1,64})(?::(\S+))?$/.exec(idToken ?? "");
+  if (fake) return { sub: fake[1], email: fake[2] ?? null };
+  try {
+    const p = JSON.parse(Buffer.from(idToken.split(".")[1], "base64url").toString());
+    if (p.sub) return { sub: p.sub, email: p.email ?? null };
+  } catch {}
+  return null;
+};
+
+// Routes
+const routes = [];
+const on = (method, path, fn, o = {}) =>
+  routes.push({
+    method,
+    re: new RegExp(`^/api/v1${path.replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`),
+    fn,
+    ...o,
+  });
+const open = { open: true },
+  staff = { roles: ["OWNER", "TRAINER"] },
+  own = { roles: ["OWNER"] },
+  all = { roles: ["OWNER", "TRAINER", "MEMBER"] },
+  w = (o) => ({ ...o, write: true });
+const find = (list, f, code) =>
+  list.find(f) ??
+  (() => {
+    throw new Fail(
+      404,
+      code,
+      `${code[0]}${code.slice(1).toLowerCase().replaceAll("_", " ")}.`,
+    );
+  })();
+
+on(
+  "POST",
+  "/auth/google",
+  ({ body }) => {
+    if (body.acceptedTerms !== true)
+      throw new Fail(400, "VALIDATION_FAILED", "Validation failed", [
+        { field: "acceptedTerms", message: "You must accept the Terms and Privacy Policy" },
+      ]);
+    const id = googleIdentity(body.idToken);
+    if (!id) throw new Fail(401, "GOOGLE_TOKEN_INVALID", "Google sign-in failed. Please try again.");
+    let u = db.users.find((x) => x.googleSub === id.sub);
+    // A test account named after a seeded number is that person.
+    u ??= db.users.find((x) => !x.googleSub && /^\d{10}$/.test(id.sub) && x.phone === `+91${id.sub}`);
+    const isNewUser = !u;
+    u ??= user(null, null, null);
+    u.googleSub = id.sub;
+    u.email = id.email ?? u.email;
+    return {
+      ...tokens(u),
+      isNewUser,
+      user: {
+        id: u.id,
+        username: u.username,
+        name: u.name,
+        avatarUrl: null,
+        phoneVerified: !!u.phone,
+        profileCompleted: profile(u).profileCompleted,
+      },
+    };
+  },
+  open,
+);
+const claimable = (me, phone) => {
+  if (me.phone) throw new Fail(409, "PHONE_ALREADY_VERIFIED", "Your phone number is already verified.");
+  if (db.users.some((x) => x !== me && x.phone === phone))
+    throw new Fail(409, "PHONE_ALREADY_IN_USE", "This phone number belongs to another account.");
+};
+on(
+  "POST",
+  "/auth/phone/otp/request",
+  ({ me, body }) => {
+    claimable(me, body.phone);
+    return { expiresInSeconds: 300, resendAfterSeconds: 30 };
+  },
+);
+on(
+  "POST",
+  "/auth/phone/verify",
+  ({ me, body }) => {
+    claimable(me, body.phone);
+    if (body.code !== "123456") throw new Fail(400, "OTP_INVALID", "The code is incorrect.");
+    me.phone = body.phone;
+    return { phoneVerified: true, phoneMasked: mask(body.phone), linkedGyms: link(me) };
+  },
+);
+on(
+  "POST",
+  "/auth/refresh",
+  ({ body }) => {
+    if (db.used.has(body.refreshToken))
+      throw new Fail(
+        401,
+        "REFRESH_TOKEN_REUSED",
+        "Your session was ended for security reasons. Please sign in again.",
+      );
+    const s = [...db.sessions].find(([, x]) => x.refresh === body.refreshToken);
+    if (!s)
+      throw new Fail(
+        401,
+        "REFRESH_TOKEN_INVALID",
+        "Invalid refresh token. Please sign in again.",
+      );
+    db.used.add(body.refreshToken);
+    db.sessions.delete(s[0]);
+    return tokens(s[1].u);
+  },
+  open,
+);
+on(
+  "POST",
+  "/auth/logout",
+  ({ body }) => {
+    for (const [k, s] of db.sessions)
+      if (s.refresh === body.refreshToken) db.sessions.delete(k);
+  },
+  open,
+);
+on("POST", "/auth/logout-all", ({ me }) => {
+  let n = 0;
+  for (const [k, s] of db.sessions)
+    if (s.u === me) {
+      db.sessions.delete(k);
+      n++;
+    }
+  return { revokedSessions: n };
+});
+on("GET", "/auth/me", ({ me }) => ({
+  ...profile(me),
+  phone: me.phone,
+  phoneVerified: !!me.phone,
+  email: me.email,
+  // Set SMS=off to try the app as with OTP_PROVIDER=disabled on the backend.
+  smsAvailable: process.env.SMS !== "off",
+  avatarUrl: null,
+  createdAt: me.createdAt,
+  gyms: db.ms
+    .filter(
+      (m) =>
+        m.userId === me.id &&
+        ["INVITED", "PENDING", "ACTIVE"].includes(m.status),
+    )
+    .map((m) => ({
+      gymId: m.gymId,
+      gymName: db.gyms.find((g) => g.id === m.gymId).name,
+      role: m.role,
+      status: m.status,
+    })),
+}));
+on("GET", "/users/username-available", ({ q, me }) => ({
+  username: q.get("username"),
+  available: !db.users.some(
+    (u) => u !== me && u.username === q.get("username"),
+  ),
+}));
+on("PUT", "/users/me/profile", ({ me, body }) => {
+  Object.assign(me, {
+    name: body.name,
+    username: body.username,
+    dob: body.dateOfBirth,
+    bio: body.bio || null,
+  });
+  return profile(me);
+});
+on("PATCH", "/users/me/profile", ({ me, body }) => {
+  Object.assign(me, body);
+  return profile(me);
+});
+on("POST", "/users/me/guardian", ({ me, body }) => {
+  me.guardian = { phone: body.guardianPhone };
+  return {
+    guardianPhoneMasked: mask(body.guardianPhone),
+    expiresInSeconds: 300,
+    resendAfterSeconds: 30,
+  };
+});
+on("POST", "/users/me/guardian/verify", ({ me, body }) => {
+  if (body.code !== "123456")
+    throw new Fail(400, "OTP_INVALID", "The code is incorrect.");
+  me.guardian.ok = true;
+  return profile(me);
+});
+on("POST", "/gyms", ({ me, body }) => {
+  const g = gym(body.name, {
+    description: null,
+    address: null,
+    state: null,
+    pincode: null,
+    timings: null,
+    ...body,
+    code: "NEW" + Math.random().toString(36).slice(2, 5).toUpperCase(),
+  });
+  join(g, me, "OWNER");
+  return [201, gymView(g, ["OWNER"])];
+});
+on("GET", "/gyms/preview", ({ q, me }) => {
+  const g = find(db.gyms, (x) => x.code === q.get("code"), "GYM_NOT_FOUND"),
+    mine = db.ms.filter((m) => m.gymId === g.id && m.userId === me.id),
+    r = mine.find((m) => m.role === "MEMBER");
+  return {
+    name: g.name,
+    description: g.description,
+    address: g.address,
+    city: g.city,
+    state: g.state,
+    logoUrl: null,
+    coverUrl: null,
+    isVerified: false,
+    memberCount: db.ms.filter(
+      (m) => m.gymId === g.id && m.role === "MEMBER" && m.status === "ACTIVE",
+    ).length,
+    myRoles: mine.filter((m) => m.status === "ACTIVE").map((m) => m.role),
+    myRequest: r ? { status: r.status } : null,
+  };
+});
+on("POST", "/gyms/join", ({ me, body }) => {
+  const g = find(db.gyms, (x) => x.code === body.code, "GYM_NOT_FOUND");
+  if (readOnly(g)) throw new Fail(403, "GYM_READ_ONLY");
+  const auto = db.ms.some(
+    (m) => m.gymId === g.id && m.userId === me.id && m.role === "OWNER",
+  );
+  join(g, me, "MEMBER", auto ? "ACTIVE" : "PENDING", {
+    addedAt: iso(),
+    joinedAt: auto ? iso() : null,
+  });
+  return {
+    gymId: g.id,
+    gymName: g.name,
+    status: auto ? "ACTIVE" : "PENDING",
+    autoApproved: auto,
+  };
+});
+on("GET", "/gyms/:gymId", ({ g, roles }) => gymView(g, roles), all);
+on(
+  "PATCH",
+  "/gyms/:gymId",
+  ({ g, roles, body }) => {
+    Object.assign(g, body);
+    return gymView(g, roles);
+  },
+  w(own),
+);
+on(
+  "GET",
+  "/gyms/:gymId/join-requests",
+  ({ g, q }) =>
+    page(
+      db.ms.filter((m) => m.gymId === g.id && m.status === "PENDING"),
+      q,
+      (m) => ({
+        memberId: m.id,
+        requestedAt: m.addedAt,
+        whatsappConsent: m.whatsapp,
+        user: {
+          id: m.userId,
+          name: who(m).name,
+          username: who(m).username,
+          avatarUrl: null,
+          phoneMasked: mask(m.phone),
+        },
+      }),
+    ),
+  own,
+);
+for (const [verb, status] of [
+  ["approve", "ACTIVE"],
+  ["reject", "REJECTED"],
+])
+  on(
+    "POST",
+    `/gyms/:gymId/join-requests/:id/${verb}`,
+    ({ p }) => {
+      const m = find(
+        db.ms,
+        (x) => x.id === p.id && x.status === "PENDING",
+        "JOIN_REQUEST_NOT_FOUND",
+      );
+      m.status = status;
+      if (status === "ACTIVE") m.joinedAt = iso();
+      return { memberId: m.id, status };
+    },
+    w(own),
+  );
+on(
+  "GET",
+  "/gyms/:gymId/dashboard",
+  ({ g }) => {
+    const ms = db.ms.filter((m) => m.gymId === g.id && m.role === "MEMBER"),
+      n = (s) => ms.filter((m) => m.status === s).length,
+      ci = db.checkins.filter((c) => c.gymId === g.id && !c.voided),
+      fs = db.fees.filter((f) => f.gymId === g.id).map((f) => feeView(f)),
+      month = today().slice(0, 7),
+      over = fs.filter((f) => f.status === "OVERDUE"),
+      next = fs.filter(
+        (f) =>
+          f.balance > 0 && f.dueDate >= today() && f.dueDate <= add(today(), 6),
+      );
+    return {
+      gymId: g.id,
+      date: today(),
+      month,
+      members: {
+        active: n("ACTIVE"),
+        invited: n("INVITED"),
+        pendingRequests: n("PENDING"),
+        joinedThisMonth: 3,
+        leftThisMonth: 1,
+      },
+      attendance: {
+        today: ci.filter((c) => c.date === today()).length,
+        last7Days: Array.from({ length: 7 }, (_, i) => add(today(), i - 6)).map(
+          (date) => ({ date, count: ci.filter((c) => c.date === date).length }),
+        ),
+        dailyAverage30: Math.round(ci.length / 3) / 10,
+      },
+      quietMembers: { days: 7, count: quiet(g, 7).length },
+      fees: {
+        collectedThisMonth: db.fees
+          .filter((f) => f.gymId === g.id)
+          .flatMap((f) => f.entries)
+          .filter((e) => e.paidAt.startsWith(month))
+          .reduce((a, e) => a + e.amount, 0),
+        overdue: {
+          count: over.length,
+          outstanding: over.reduce((a, f) => a + f.balance, 0),
+        },
+        dueNext7Days: {
+          count: next.length,
+          amount: next.reduce((a, f) => a + f.balance, 0),
+        },
+      },
+      team: {
+        activeTrainers: db.ms.filter(
+          (m) =>
+            m.gymId === g.id && m.role === "TRAINER" && m.status === "ACTIVE",
+        ).length,
+        activePlans: db.sent.filter((a) => a.status === "ACTIVE").length,
+      },
+      subscription: (({
+        status,
+        trialEndsAt,
+        currentPeriodEnd,
+        graceEndsAt,
+      }) => ({ status, trialEndsAt, currentPeriodEnd, graceEndsAt }))(
+        subView(g),
+      ),
+    };
+  },
+  own,
+);
+const quiet = (g, days) =>
+  db.ms
+    .filter(
+      (m) => m.gymId === g.id && m.role === "MEMBER" && m.status === "ACTIVE",
+    )
+    .map((m) => {
+      const last =
+          db.checkins
+            .filter((c) => c.memberId === m.id && !c.voided)
+            .map((c) => c.date)
+            .sort()
+            .at(-1) ?? null,
+        joinedOn = m.joinedAt.slice(0, 10);
+      return {
+        memberId: m.id,
+        userId: m.userId,
+        name: who(m)?.name,
+        username: who(m)?.username,
+        avatarUrl: null,
+        phone: m.phone,
+        lastCheckInDate: last,
+        joinedOn,
+        daysSince: gap(last ?? joinedOn, today()),
+      };
+    })
+    .filter((m) => m.daysSince >= days)
+    .sort((a, b) => b.daysSince - a.daysSince);
+on(
+  "GET",
+  "/gyms/:gymId/dashboard/quiet-members",
+  ({ g, q }) => ({
+    days: Number(q.get("days") ?? 7),
+    ...page(quiet(g, Number(q.get("days") ?? 7)), q),
+  }),
+  own,
+);
+on(
+  "GET",
+  "/gyms/:gymId/dashboard/trends",
+  ({ q }) => {
+    const n = Number(q.get("months") ?? 6);
+    return {
+      months: Array.from({ length: n }, (_, i) => {
+        const d = new Date(`${today().slice(0, 7)}-01T00:00:00Z`);
+        d.setUTCMonth(d.getUTCMonth() - n + 1 + i);
+        return {
+          month: d.toISOString().slice(0, 7),
+          joined: (i * 5) % 9,
+          left: (i * 3) % 4,
+          collected: 8000 + ((i * 7919) % 13000),
+        };
+      }),
+    };
+  },
+  own,
+);
+on(
+  "GET",
+  "/gyms/:gymId/members",
+  ({ g, q }) => {
+    const s = q.get("status"),
+      t = (q.get("q") ?? "").toLowerCase();
+    const list = db.ms
+      .filter(
+        (m) =>
+          m.gymId === g.id &&
+          m.role === "MEMBER" &&
+          (s ? m.status === s : ["ACTIVE", "INVITED"].includes(m.status)),
+      )
+      .filter(
+        (m) =>
+          !t ||
+          `${who(m)?.name ?? m.typed} ${m.phone}`.toLowerCase().includes(t),
+      );
+    list.sort((a, b) =>
+      q.get("sort") === "joinDate"
+        ? (b.joinedAt ?? "").localeCompare(a.joinedAt ?? "")
+        : (who(a)?.name ?? a.typed).localeCompare(who(b)?.name ?? b.typed),
+    );
+    return page(list, q, (m) => memberView(m));
+  },
+  own,
+);
+on(
+  "POST",
+  "/gyms/:gymId/members",
+  ({ g, body }) => {
+    if (
+      db.ms.some(
+        (m) =>
+          m.gymId === g.id &&
+          m.role === "MEMBER" &&
+          m.phone === body.phone &&
+          m.status !== "REMOVED",
+      )
+    )
+      throw new Fail(
+        409,
+        "MEMBER_EXISTS",
+        "This phone number is already in your member list or has a pending request.",
+      );
+    return [
+      201,
+      memberView(join(g, body, "MEMBER", "INVITED", { addedAt: iso() }), true),
+    ];
+  },
+  w(own),
+);
+on(
+  "GET",
+  "/gyms/:gymId/members/summary",
+  ({ g }) =>
+    Object.fromEntries(
+      ["active", "invited", "pending", "removed"].map((s) => [
+        s,
+        db.ms.filter(
+          (m) =>
+            m.gymId === g.id &&
+            m.role === "MEMBER" &&
+            m.status === s.toUpperCase(),
+        ).length,
+      ]),
+    ),
+  own,
+);
+const mem1 = (g, id) =>
+  find(
+    db.ms,
+    (m) => m.gymId === g.id && m.id === id && m.role === "MEMBER",
+    "MEMBER_NOT_FOUND",
+  );
+on(
+  "GET",
+  "/gyms/:gymId/members/:id",
+  ({ g, p }) => memberView(mem1(g, p.id), true),
+  own,
+);
+on(
+  "DELETE",
+  "/gyms/:gymId/members/:id",
+  ({ g, p }) => {
+    const m = mem1(g, p.id);
+    m.status = "REMOVED";
+    m.removedAt = iso();
+  },
+  w(own),
+);
+on("PUT", "/gyms/:gymId/membership/whatsapp-consent", ({ body }) => body, all);
+const accept =
+  (role) =>
+  ({ me, p }) => {
+    const m = find(
+      db.ms,
+      (x) =>
+        x.gymId === p.gymId &&
+        x.userId === me.id &&
+        x.role === role &&
+        x.status === "INVITED",
+      "INVITATION_NOT_FOUND",
+    );
+    m.status = "ACTIVE";
+    m.joinedAt = iso();
+    return {
+      gymId: m.gymId,
+      gymName: db.gyms.find((g) => g.id === m.gymId).name,
+      status: "ACTIVE",
+    };
+  };
+on("POST", "/gyms/:gymId/membership/accept", accept("MEMBER"));
+on("POST", "/gyms/:gymId/trainer-invitation/accept", accept("TRAINER"));
+on(
+  "GET",
+  "/gyms/:gymId/member-imports/template",
+  () => "﻿name,phone,plan,startDate,dueDate\n",
+  own,
+);
+const parse = (raw, g) => {
+  const name = /filename="([^"]+)"/.exec(raw)?.[1];
+  if (!name)
+    throw new Fail(
+      400,
+      "IMPORT_FILE_REQUIRED",
+      'Upload one CSV file in the form field "file".',
+    );
+  if (!/Content-Type: text\/csv/i.test(raw))
+    throw new Fail(
+      415,
+      "IMPORT_FILE_TYPE",
+      "Only CSV files (.csv) can be imported.",
+    );
+  const lines = raw
+      .split("\r\n\r\n")[1]
+      .split(/\r?\n--/)[0]
+      .replace(/^﻿/, "")
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .slice(1),
+    seen = new Map();
+  return {
+    name: decodeURIComponent(name),
+    rows: lines.map((l, i) => {
+      const [n, ph = ""] = l.split(","),
+        d = /([6-9]\d{9})$/.exec(ph.replace(/\D/g, ""))?.[1],
+        row = i + 2;
+      if (!d)
+        return {
+          row,
+          outcome: "INVALID",
+          errors: [
+            {
+              field: "phone",
+              code: "INVALID_PHONE",
+              message: "This is not an Indian mobile number.",
+            },
+          ],
+        };
+      if (seen.has(d))
+        return {
+          row,
+          outcome: "DUPLICATE",
+          duplicateOf: seen.get(d),
+          errors: [
+            {
+              field: null,
+              code: "DUPLICATE_IN_FILE",
+              message: `Same phone number as row ${seen.get(d)}.`,
+            },
+          ],
+        };
+      if (db.ms.some((m) => m.gymId === g.id && m.phone === `+91${d}`))
+        return {
+          row,
+          outcome: "INVALID",
+          errors: [
+            {
+              field: null,
+              code: "MEMBER_EXISTS",
+              message: "This number is already in your member list.",
+            },
+          ],
+        };
+      seen.set(d, row);
+      return { row, outcome: "VALID", _: { name: n, phone: `+91${d}` } };
+    }),
+  };
+};
+on(
+  "POST",
+  "/gyms/:gymId/member-imports/preview",
+  ({ g, raw }) => {
+    const f = parse(raw, g),
+      n = (o) => f.rows.filter((r) => r.outcome === o).length;
+    return {
+      fileName: f.name,
+      totalRows: f.rows.length,
+      counts: {
+        valid: n("VALID"),
+        invalid: n("INVALID"),
+        duplicate: n("DUPLICATE"),
+      },
+      rows: f.rows.map(({ _, ...r }) => r),
+    };
+  },
+  own,
+);
+on(
+  "POST",
+  "/gyms/:gymId/member-imports",
+  ({ g, raw, me }) => {
+    const f = parse(raw, g);
+    const rows = f.rows.map(({ _, ...r }) =>
+      _
+        ? {
+            row: r.row,
+            outcome: "IMPORTED",
+            memberId: join(g, _, "MEMBER", "INVITED", { addedAt: iso() }).id,
+            feeId: null,
+          }
+        : r,
+    );
+    const created = rows.filter((r) => r.outcome === "IMPORTED").length;
+    const i = {
+      importId: uuid(),
+      gymId: g.id,
+      fileName: f.name,
+      status: "COMPLETED",
+      totalRows: rows.length,
+      counts: { created, skipped: rows.length - created, failed: 0 },
+      rows,
+      createdAt: iso(),
+      completedAt: iso(),
+      uploadedById: me.id,
+    };
+    db.imports.unshift(i);
+    return [
+      201,
+      {
+        importId: i.importId,
+        fileName: i.fileName,
+        status: i.status,
+        totalRows: i.totalRows,
+        counts: i.counts,
+        rows,
+      },
+    ];
+  },
+  w(own),
+);
+const impView = (i) => ({
+  importId: i.importId,
+  fileName: i.fileName,
+  status: i.status,
+  totalRows: i.totalRows,
+  importedRows: i.counts.created,
+  failedRows: i.totalRows - i.counts.created,
+  createdAt: i.createdAt,
+  completedAt: i.completedAt,
+});
+on(
+  "GET",
+  "/gyms/:gymId/member-imports",
+  ({ g, q }) =>
+    page(
+      db.imports.filter((i) => i.gymId === g.id),
+      q,
+      impView,
+    ),
+  own,
+);
+on(
+  "GET",
+  "/gyms/:gymId/member-imports/:id",
+  ({ p }) => {
+    const i = find(db.imports, (x) => x.importId === p.id, "IMPORT_NOT_FOUND");
+    return {
+      ...impView(i),
+      uploadedById: i.uploadedById,
+      counts: i.counts,
+      rows: i.rows,
+    };
+  },
+  own,
+);
+const win = () => Math.floor(Date.now() / 60000);
+on(
+  "GET",
+  "/gyms/:gymId/check-in-qr",
+  ({ g }) => {
+    const token = `v1.${win()}.${"m".repeat(43)}`;
+    return {
+      gymId: g.id,
+      token,
+      qrPayload: `calfit://check-in?gym=${g.id}&t=${token}`,
+      issuedAt: iso(win() * 60000),
+      expiresAt: iso((win() + 1) * 60000),
+      refreshAfterSeconds: Math.max(
+        1,
+        Math.ceil(((win() + 1) * 60000 - Date.now()) / 1000),
+      ),
+    };
+  },
+  own,
+);
+const present = (m, source, distanceM) => {
+  if (
+    db.checkins.some(
+      (c) => c.userId === m.userId && c.date === today() && !c.voided,
+    )
+  )
+    throw new Fail(
+      409,
+      "ALREADY_CHECKED_IN_TODAY",
+      "You have already checked in today.",
+    );
+  const before = streak(m.userId).badges.length;
+  const c = check(m, today(), source);
+  Object.assign(c, { at: iso(), distanceM });
+  const s = streak(m.userId);
+  return [
+    201,
+    {
+      checkIn: ciView(c),
+      streak: s,
+      newBadges: s.badges.slice(before).map(({ awardedAt, ...b }) => b),
+    },
+  ];
+};
+on(
+  "POST",
+  "/gyms/:gymId/check-ins",
+  ({ g, me, body }) => {
+    const m = find(
+        db.ms,
+        (x) =>
+          x.gymId === g.id &&
+          x.userId === me.id &&
+          x.role === "MEMBER" &&
+          x.status === "ACTIVE",
+        "MEMBERSHIP_NOT_FOUND",
+      ),
+      n = Number(/^v1\.(\d+)\.m+$/.exec(body.token)?.[1]);
+    if (!n || n > win())
+      throw new Fail(
+        400,
+        "CHECKIN_TOKEN_INVALID",
+        "This QR code is not valid for this gym. Scan the code on the gym screen.",
+      );
+    if (n < win() - 1)
+      throw new Fail(
+        400,
+        "CHECKIN_TOKEN_EXPIRED",
+        "This QR code has expired. Scan the current code on the gym screen.",
+      );
+    if (body.accuracyM > 100)
+      throw new Fail(
+        400,
+        "CHECKIN_LOCATION_INACCURATE",
+        "Your location is not accurate enough.",
+      );
+    const r = Math.PI / 180,
+      a =
+        Math.sin(((body.latitude - g.latitude) * r) / 2) ** 2 +
+        Math.cos(g.latitude * r) *
+          Math.cos(body.latitude * r) *
+          Math.sin(((body.longitude - g.longitude) * r) / 2) ** 2,
+      dist = Math.round(2 * 6371008.8 * Math.asin(Math.sqrt(a)));
+    if (dist > g.checkInRadiusM)
+      throw new Fail(
+        400,
+        "CHECKIN_TOO_FAR",
+        `You are about ${dist} m from the gym. Check in within ${g.checkInRadiusM} m of it.`,
+      );
+    return present(m, "QR", dist);
+  },
+  all,
+);
+on(
+  "GET",
+  "/gyms/:gymId/check-ins",
+  ({ g, q }) => {
+    const date = q.get("date") ?? today();
+    return {
+      date,
+      ...page(
+        db.checkins
+          .filter((c) => c.gymId === g.id && c.date === date)
+          .sort((a, b) => a.at.localeCompare(b.at)),
+        q,
+        (c) => {
+          const u = db.users.find((x) => x.id === c.userId);
+          return {
+            checkInId: c.id,
+            memberId: c.memberId,
+            userId: c.userId,
+            name: u.name,
+            username: u.username,
+            avatarUrl: null,
+            checkedInAt: c.at,
+            source: c.source,
+            distanceM: c.distanceM,
+            voided: !!c.voided,
+            voidedAt: c.voided?.at ?? null,
+            voidReason: c.voided?.reason ?? null,
+          };
+        },
+      ),
+    };
+  },
+  own,
+);
+on(
+  "POST",
+  "/gyms/:gymId/members/:id/check-ins",
+  ({ g, p }) => present(mem1(g, p.id), "MANUAL", null),
+  w(own),
+);
+on(
+  "POST",
+  "/gyms/:gymId/check-ins/:id/void",
+  ({ p, body }) => {
+    const c = find(db.checkins, (x) => x.id === p.id, "CHECKIN_NOT_FOUND");
+    c.voided = { at: iso(), reason: body.reason };
+    return { checkIn: ciView(c), streak: streak(c.userId) };
+  },
+  w(own),
+);
+on("GET", "/users/me/streak", ({ me }) => streak(me.id));
+on("GET", "/users/me/check-ins", ({ me, q }) =>
+  page(
+    db.checkins
+      .filter((c) => c.userId === me.id)
+      .sort((a, b) => b.at.localeCompare(a.at)),
+    q,
+    (c) => ({
+      checkInId: c.id,
+      gymId: c.gymId,
+      gymName: db.gyms.find((g) => g.id === c.gymId).name,
+      date: c.date,
+      checkedInAt: c.at,
+      source: c.source,
+      voided: !!c.voided,
+    }),
+  ),
+);
+on(
+  "GET",
+  "/gyms/:gymId/holidays",
+  ({ g, q }) => ({
+    items: db.holidays
+      .filter((h) => h.gymId === g.id && h.date >= (q.get("from") ?? today()))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(({ gymId, ...h }) => h),
+  }),
+  all,
+);
+on(
+  "POST",
+  "/gyms/:gymId/holidays",
+  ({ g, body }) => {
+    if (db.holidays.some((h) => h.gymId === g.id && h.date === body.date))
+      throw new Fail(
+        409,
+        "HOLIDAY_EXISTS",
+        "A holiday is already declared for this date.",
+      );
+    const h = { id: uuid(), date: body.date, reason: body.reason ?? null };
+    db.holidays.push({ ...h, gymId: g.id });
+    return [201, h];
+  },
+  w(own),
+);
+on(
+  "DELETE",
+  "/gyms/:gymId/holidays/:id",
+  ({ p }) => {
+    db.holidays = db.holidays.filter((h) => h.id !== p.id);
+  },
+  w(own),
+);
+on(
+  "GET",
+  "/gyms/:gymId/trainers",
+  ({ g, q }) =>
+    page(
+      db.ms.filter(
+        (m) =>
+          m.gymId === g.id && m.role === "TRAINER" && m.status !== "REMOVED",
+      ),
+      q,
+      trainerView,
+    ),
+  own,
+);
+on(
+  "POST",
+  "/gyms/:gymId/trainers",
+  ({ g, body }) => [
+    201,
+    trainerView(join(g, body, "TRAINER", "INVITED", { addedAt: iso() })),
+  ],
+  w(own),
+);
+on(
+  "DELETE",
+  "/gyms/:gymId/trainers/:id",
+  ({ p }) => {
+    db.ms.find((m) => m.id === p.id).status = "REMOVED";
+    db.assigned = db.assigned.filter((a) => a.trainer !== p.id);
+  },
+  w(own),
+);
+on(
+  "GET",
+  "/gyms/:gymId/trainers/:id/members",
+  ({ g, p, q, me }) => {
+    const id =
+      p.id === "me"
+        ? find(
+            db.ms,
+            (m) =>
+              m.gymId === g.id && m.userId === me.id && m.role === "TRAINER",
+            "TRAINER_NOT_FOUND",
+          ).id
+        : p.id;
+    return page(
+      db.assigned.filter((a) => a.trainer === id),
+      q,
+      (a) => {
+        const m = db.ms.find((x) => x.id === a.member);
+        return {
+          memberId: m.id,
+          userId: m.userId,
+          name: who(m).name,
+          username: who(m).username,
+          avatarUrl: null,
+          assignedAt: a.at,
+        };
+      },
+    );
+  },
+  staff,
+);
+on(
+  "PUT",
+  "/gyms/:gymId/trainers/:id/members/:mid",
+  ({ p }) => {
+    const a = { trainer: p.id, member: p.mid, at: iso() };
+    db.assigned.push(a);
+    return [
+      201,
+      { trainerId: p.id, memberId: p.mid, assignedAt: a.at, created: true },
+    ];
+  },
+  w(own),
+);
+on(
+  "DELETE",
+  "/gyms/:gymId/trainers/:id/members/:mid",
+  ({ p }) => {
+    db.assigned = db.assigned.filter(
+      (a) => a.trainer !== p.id || a.member !== p.mid,
+    );
+  },
+  w(own),
+);
+for (const [slug, kind] of [
+  ["workout", "WORKOUT"],
+  ["diet", "DIET"],
+]) {
+  const one = (g, id) =>
+    find(
+      db.templates,
+      (t) => t.gymId === g.id && t.templateId === id && t.kind === kind,
+      "TEMPLATE_NOT_FOUND",
+    );
+  const clean = (b) => ({
+    title: b.title,
+    description: b.description ?? null,
+    ...(kind === "WORKOUT"
+      ? {
+          exercises: b.exercises.map((e) => ({
+            restSeconds: null,
+            notes: null,
+            ...e,
+          })),
+        }
+      : {
+          targetCalories: b.targetCalories ?? null,
+          meals: b.meals.map((m) => ({
+            dayLabel: null,
+            timeOfDay: null,
+            calories: null,
+            proteinG: null,
+            carbsG: null,
+            fatG: null,
+            ...m,
+          })),
+        }),
+  });
+  on(
+    "GET",
+    `/gyms/:gymId/${slug}-templates`,
+    ({ g, q }) =>
+      page(
+        db.templates.filter((t) => t.gymId === g.id && t.kind === kind),
+        q,
+        (t) => tplView(t),
+      ),
+    staff,
+  );
+  on(
+    "POST",
+    `/gyms/:gymId/${slug}-templates`,
+    ({ g, me, body }) => {
+      const t = tpl(kind, body.title, me, clean(body));
+      t.gymId = g.id;
+      return [201, tplView(t, true)];
+    },
+    w(staff),
+  );
+  on(
+    "GET",
+    `/gyms/:gymId/${slug}-templates/:id`,
+    ({ g, p }) => tplView(one(g, p.id), true),
+    staff,
+  );
+  on(
+    "PUT",
+    `/gyms/:gymId/${slug}-templates/:id`,
+    ({ g, p, body }) =>
+      tplView(
+        Object.assign(one(g, p.id), clean(body), { updatedAt: iso() }),
+        true,
+      ),
+    w(staff),
+  );
+  on(
+    "DELETE",
+    `/gyms/:gymId/${slug}-templates/:id`,
+    ({ p }) => {
+      db.templates = db.templates.filter((t) => t.templateId !== p.id);
+    },
+    w(staff),
+  );
+}
+on(
+  "POST",
+  "/gyms/:gymId/members/:id/plans",
+  ({ g, p, body, me }) => {
+    const m = mem1(g, p.id);
+    const assignments = [body.workoutTemplateId, body.dietTemplateId]
+      .filter(Boolean)
+      .map((id) => {
+        const t = find(
+          db.templates,
+          (x) => x.templateId === id,
+          "TEMPLATE_NOT_FOUND",
+        );
+        for (const a of db.sent)
+          if (a.m === m && a.kind === t.kind) a.status = "ARCHIVED";
+        return sentView(
+          send(m, t, me, {
+            note: body.note ?? null,
+            startDate: body.startDate ?? null,
+            endDate: body.endDate ?? null,
+          }),
+        );
+      });
+    return [201, { assignments }];
+  },
+  w(staff),
+);
+on(
+  "GET",
+  "/gyms/:gymId/members/:id/plans",
+  ({ p, q }) =>
+    page(
+      db.sent.filter((a) => a.m.id === p.id),
+      q,
+      sentView,
+    ),
+  staff,
+);
+on(
+  "POST",
+  "/gyms/:gymId/plan-assignments/:id/archive",
+  ({ p }) => {
+    const a = find(
+      db.sent,
+      (x) => x.assignmentId === p.id,
+      "ASSIGNMENT_NOT_FOUND",
+    );
+    a.status = "ARCHIVED";
+    return sentView(a);
+  },
+  w(staff),
+);
+on("GET", "/users/me/plans", ({ me, q }) =>
+  page(
+    db.sent.filter(
+      (a) => a.m.userId === me.id && a.status === (q.get("status") ?? "ACTIVE"),
+    ),
+    q,
+    myPlan,
+  ),
+);
+on("GET", "/users/me/plans/:id", ({ me, p }) => {
+  const a = find(
+    db.sent,
+    (x) => x.assignmentId === p.id && x.m.userId === me.id,
+    "PLAN_NOT_FOUND",
+  );
+  a.viewedAt ??= iso();
+  const { title, description, exercises, meals, targetCalories } = a.copy;
+  return {
+    ...myPlan(a),
+    plan: {
+      title,
+      description,
+      ...(exercises ? { exercises } : { targetCalories, meals }),
+    },
+  };
+});
+const planView = ({ gymId, ...p }) => p;
+on(
+  "GET",
+  "/gyms/:gymId/plans",
+  ({ g, q }) => ({
+    items: db.plans
+      .filter(
+        (p) =>
+          p.gymId === g.id &&
+          (p.isActive || q.get("includeInactive") === "true"),
+      )
+      .map(planView),
+  }),
+  own,
+);
+on(
+  "POST",
+  "/gyms/:gymId/plans",
+  ({ g, body }) => {
+    const p = plan(body.name, body.durationDays, body.price);
+    Object.assign(p, { gymId: g.id, description: body.description || null });
+    return [201, planView(p)];
+  },
+  w(own),
+);
+on(
+  "PATCH",
+  "/gyms/:gymId/plans/:id",
+  ({ p, body }) =>
+    planView(
+      Object.assign(
+        find(db.plans, (x) => x.planId === p.id, "PLAN_NOT_FOUND"),
+        body,
+      ),
+    ),
+  w(own),
+);
+on(
+  "POST",
+  "/gyms/:gymId/members/:id/fees",
+  ({ g, p, body }) => {
+    const m = mem1(g, p.id),
+      pl = find(db.plans, (x) => x.planId === body.planId, "PLAN_NOT_FOUND"),
+      end = add(body.startDate, pl.durationDays - 1);
+    if (
+      db.fees.some(
+        (f) =>
+          f.m === m && !f.isWaived && f.start <= end && f.end >= body.startDate,
+      )
+    )
+      throw new Fail(
+        409,
+        "FEE_PERIOD_OVERLAP",
+        "This member already has a fee that covers some of these days.",
+      );
+    return [
+      201,
+      feeView(
+        fee(
+          m,
+          pl,
+          body.startDate,
+          body.dueDate ?? body.startDate,
+          body.amount ?? pl.price,
+        ),
+        true,
+      ),
+    ];
+  },
+  w(own),
+);
+on(
+  "GET",
+  "/gyms/:gymId/fees",
+  ({ g, q }) =>
+    page(
+      db.fees
+        .filter(
+          (f) =>
+            f.gymId === g.id &&
+            (!q.get("memberId") || f.m.id === q.get("memberId")),
+        )
+        .map((f) => feeView(f))
+        .filter((f) => !q.get("status") || f.status === q.get("status"))
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+      q,
+    ),
+  own,
+);
+const fee1 = (p) => find(db.fees, (f) => f.id === p.id, "FEE_NOT_FOUND");
+on("GET", "/gyms/:gymId/fees/:id", ({ p }) => feeView(fee1(p), true), own);
+on(
+  "POST",
+  "/gyms/:gymId/fees/:id/payments",
+  ({ p, body }) => {
+    const f = fee1(p),
+      { balance } = feeView(f);
+    if (body.amount > balance)
+      throw new Fail(
+        409,
+        "PAYMENT_EXCEEDS_BALANCE",
+        `The payment is more than the balance of Rs ${balance.toFixed(2)}.`,
+      );
+    const payment = pay(
+      f,
+      body.amount,
+      body.method,
+      body.paidAt ? at(body.paidAt, "12:00") : iso(),
+      body.note,
+    );
+    return [201, { payment, fee: feeView(f, true) }];
+  },
+  w(own),
+);
+on(
+  "POST",
+  "/gyms/:gymId/fees/:id/payments/:pid/reverse",
+  ({ p, body }) => {
+    const f = fee1(p),
+      e = find(f.entries, (x) => x.paymentId === p.pid, "PAYMENT_NOT_FOUND");
+    e.reversed = true;
+    const payment = pay(
+      f,
+      -e.amount,
+      e.method,
+      iso(),
+      `REVERSAL OF ${e.receiptNo}: ${body.reason}`,
+      { kind: "REVERSAL", reversesReceiptNo: e.receiptNo },
+    );
+    return [201, { payment, fee: feeView(f, true) }];
+  },
+  w(own),
+);
+on(
+  "POST",
+  "/gyms/:gymId/fees/:id/waive",
+  ({ p }) => {
+    const f = fee1(p);
+    f.waived = feeView(f).balance;
+    f.isWaived = true;
+    return feeView(f, true);
+  },
+  w(own),
+);
+on(
+  "GET",
+  "/gyms/:gymId/membership/fees",
+  ({ g, me }) => ({
+    items: db.fees
+      .filter((f) => f.gymId === g.id && f.m.userId === me.id)
+      .sort((a, b) => b.start.localeCompare(a.start))
+      .map((f) => feeView(f, true, true)),
+  }),
+  all,
+);
+on(
+  "GET",
+  "/gyms/:gymId/broadcasts",
+  ({ g, q }) =>
+    page(
+      db.casts.filter(
+        (b) =>
+          b.gymId === g.id &&
+          (!q.get("pinned") || String(!!b.pinnedUntil) === q.get("pinned")),
+      ),
+      q,
+      castView,
+    ),
+  all,
+);
+on(
+  "POST",
+  "/gyms/:gymId/broadcasts",
+  ({ g, body }) => {
+    if (
+      body.pin &&
+      db.casts.filter((b) => b.gymId === g.id && b.pinnedUntil).length >= 3
+    )
+      throw new Fail(
+        409,
+        "BROADCAST_PIN_LIMIT_REACHED",
+        "This gym already has 3 pinned broadcasts. Unpin one first, or send this one without pinning.",
+      );
+    const b = cast(body.title, body.body, false);
+    Object.assign(b, {
+      gymId: g.id,
+      sentAt: iso(),
+      pinnedUntil: body.pin
+        ? at(add(today(), body.pinDays ?? 7), "00:00")
+        : null,
+    });
+    return [201, castView(b)];
+  },
+  w(own),
+);
+on(
+  "POST",
+  "/gyms/:gymId/broadcasts/:id/unpin",
+  ({ p }) => {
+    const b = find(
+      db.casts,
+      (x) => x.broadcastId === p.id,
+      "BROADCAST_NOT_FOUND",
+    );
+    b.pinnedUntil = null;
+    return castView(b);
+  },
+  w(own),
+);
+on(
+  "DELETE",
+  "/gyms/:gymId/broadcasts/:id",
+  ({ p }) => {
+    db.casts = db.casts.filter((b) => b.broadcastId !== p.id);
+  },
+  w(own),
+);
+on("GET", "/users/me/notifications", ({ me, q }) =>
+  page(
+    db.notes.filter((n) => n.userId === me.id),
+    q,
+    ({ userId, ...n }) => n,
+  ),
+);
+on("PATCH", "/users/me/notifications/:id/read", ({ p, me }) => {
+  const n = db.notes.find(
+    (x) => x.id === p.id && x.userId === me.id && !x.readAt,
+  );
+  if (n) n.readAt = iso();
+  return { updated: !!n };
+});
+on("POST", "/users/me/device-tokens", () => ({ registered: true }));
+on("DELETE", "/users/me/device-tokens", () => ({ removed: true }));
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x"),
+    cors = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers":
+        "*, Authorization, Content-Type, X-Request-Id",
+      "Access-Control-Allow-Methods": "*",
+    };
+  if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+  let raw = "";
+  req.setEncoding("utf8");
+  for await (const c of req) raw += c;
+  const reply = (status, data) => {
+    console.log(req.method, url.pathname, status, data?.code ?? "");
+    if (data === undefined) return res.writeHead(204, cors).end();
+    const text = typeof data === "string";
+    res
+      .writeHead(status, {
+        ...cors,
+        "Content-Type": text ? "text/csv" : "application/json",
+      })
+      .end(text ? data : JSON.stringify(data));
+  };
+  try {
+    const route = routes
+      .filter((r) => r.method === req.method)
+      .map((r) => ({ ...r, m: r.re.exec(url.pathname) }))
+      .find((r) => r.m);
+    if (!route)
+      throw new Fail(404, "NOT_FOUND", `Cannot ${req.method} ${url.pathname}`);
+    const ctx = {
+      p: route.m.groups ?? {},
+      q: url.searchParams,
+      raw,
+      body:
+        /json/.test(req.headers["content-type"] ?? "") && raw
+          ? JSON.parse(raw)
+          : {},
+    };
+    if (!route.open) {
+      const s = db.sessions.get(req.headers.authorization?.slice(7));
+      if (!s)
+        throw new Fail(
+          401,
+          "SESSION_REVOKED",
+          "This session has been signed out.",
+        );
+      if (s.exp < Date.now())
+        throw new Fail(401, "TOKEN_EXPIRED", "The access token has expired.");
+      ctx.me = s.u;
+    }
+    if (route.roles) {
+      const roles = db.ms
+        .filter(
+          (m) =>
+            m.gymId === ctx.p.gymId &&
+            m.userId === ctx.me.id &&
+            m.status === "ACTIVE",
+        )
+        .map((m) => m.role);
+      if (!roles.length) throw new Fail(404, "GYM_NOT_FOUND", "Gym not found.");
+      if (!roles.some((r) => route.roles.includes(r)))
+        throw new Fail(
+          403,
+          "GYM_FORBIDDEN",
+          "You do not have permission to do this in this gym.",
+        );
+      ctx.g = db.gyms.find((g) => g.id === ctx.p.gymId);
+      ctx.roles = roles;
+      if (route.write && readOnly(ctx.g))
+        throw new Fail(
+          403,
+          "GYM_READ_ONLY",
+          "This gym is read-only because its subscription is not active.",
+        );
+    }
+    const out = route.fn(ctx);
+    Array.isArray(out) ? reply(out[0], out[1]) : reply(200, out);
+  } catch (e) {
+    const f =
+      e instanceof Fail
+        ? e
+        : (console.error(e),
+          new Fail(500, "INTERNAL_SERVER_ERROR", "Internal server error"));
+    reply(f.status, {
+      statusCode: f.status,
+      error: "Error",
+      code: f.code,
+      message: f.message,
+      ...(f.details ? { details: f.details } : {}),
+      path: url.pathname,
+      timestamp: iso(),
+      requestId: req.headers["x-request-id"] ?? uuid(),
+    });
+  }
+}).listen(Number(process.env.PORT ?? 3000), "0.0.0.0", () =>
+  console.log("Mock API on http://localhost:3000/api/v1"),
+);

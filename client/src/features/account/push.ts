@@ -1,0 +1,94 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { isRunningInExpoGo } from 'expo'
+import Constants from 'expo-constants'
+import * as Device from 'expo-device'
+import * as Notifications from 'expo-notifications'
+import { router } from 'expo-router'
+import { useEffect } from 'react'
+import { Platform } from 'react-native'
+
+import { queryClient } from '@/api/query'
+import { registerDevice, removeDevice } from '@/api/notices'
+import type { Me, NotificationData } from '@/api/types'
+import { HOME } from '@/state/current'
+import { useWorkspace } from '@/state/workspace'
+
+const TOKEN_KEY = 'oneclub.push-token'
+const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId
+export type PushState = 'on' | 'off' | 'blocked' | 'unavailable'
+// Expo Go has no push on Android and throws when asked, so push needs the dev build or a release build.
+const supported = Platform.OS !== 'web' && Device.isDevice && !!projectId && !isRunningInExpoGo()
+
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) })
+}
+
+export async function pushState(): Promise<PushState> {
+  if (!supported) return 'unavailable'
+  const p = await Notifications.getPermissionsAsync()
+  return p.granted ? 'on' : p.canAskAgain ? 'off' : 'blocked'
+}
+
+/** Registers this phone. Asks for permission only when `ask` is set. */
+export async function startPush(ask: boolean): Promise<PushState> {
+  if (!supported) return 'unavailable'
+  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Gym updates', importance: Notifications.AndroidImportance.DEFAULT })
+  let state = await pushState()
+  if (state === 'off' && ask) { await Notifications.requestPermissionsAsync(); state = await pushState() }
+  if (state !== 'on') return state
+  const { data } = await Notifications.getExpoPushTokenAsync({ projectId })
+  await save(data)
+  return 'on'
+}
+async function save(token: string) {
+  await registerDevice(token, Platform.OS as 'ios' | 'android')
+  await AsyncStorage.setItem(TOKEN_KEY, token)
+}
+
+/** Must run before signing out, while the session still works. */
+export async function stopPush() {
+  const token = await AsyncStorage.getItem(TOKEN_KEY)
+  if (!token) return
+  await removeDevice(token)
+  await AsyncStorage.removeItem(TOKEN_KEY)
+}
+
+/** Opens the screen a notification is about, in the right gym. */
+export function openNotification(type: string | undefined, data: NotificationData | null) {
+  const me = queryClient.getQueryData<Me>(['me'])
+  const roles = me?.gyms.filter((g) => g.gymId === data?.gymId && g.status === 'ACTIVE') ?? []
+  // Plans and fees belong to the member role, also for someone who owns or trains at the same gym.
+  const forMember = type !== 'BROADCAST'
+  const current = useWorkspace.getState().selected
+  const target = roles.find((g) => g.role === 'MEMBER' && forMember) ?? roles.find((g) => g.gymId === current?.gymId && g.role === current.role) ?? roles[0]
+  if (!target) return router.navigate('/notifications')
+  useWorkspace.getState().select({ gymId: target.gymId, role: target.role })
+  if (type === 'FEE_REMINDER' && target.role === 'MEMBER') return router.navigate('/my-fees')
+  if (type === 'NEW_PLAN' && target.role === 'MEMBER') return router.navigate('/member/plans')
+  if (type === 'BROADCAST') return router.navigate('/notices')
+  router.navigate(HOME[target.role])
+}
+
+/** Keeps the registration fresh and opens tapped notifications. */
+export function usePush(ready: boolean) {
+  useEffect(() => {
+    if (!ready || !supported) return
+    startPush(false).catch(() => undefined)
+    const tokens = Notifications.addPushTokenListener(() => { startPush(false).catch(() => undefined) })
+    const open = (r: Notifications.NotificationResponse) => {
+      const data = r.notification.request.content.data as (NotificationData & { type?: string }) | undefined
+      // The push text does not say its type everywhere, so the ids inside decide.
+      const type = data?.type ?? (data?.broadcastId ? 'BROADCAST' : data?.feeId ? 'FEE_REMINDER' : undefined)
+      openNotification(type, data ?? null)
+      Notifications.clearLastNotificationResponse()
+    }
+    const last = Notifications.getLastNotificationResponse()
+    if (last) open(last)
+    const taps = Notifications.addNotificationResponseReceivedListener(open)
+    const arrivals = Notifications.addNotificationReceivedListener(() => {
+      void queryClient.invalidateQueries({ queryKey: ['me-notifications'] })
+      void queryClient.invalidateQueries({ queryKey: ['me'] })
+    })
+    return () => { tokens.remove(); taps.remove(); arrivals.remove() }
+  }, [ready])
+}

@@ -1,0 +1,57 @@
+# Render Blueprint: Dashboard > New > Blueprint, then pick this repository. Render creates the API and its
+# database from this file. Values marked "sync: false" are asked for once in the Dashboard; never commit them.
+# If this backend lives in a subfolder of the repository (for example server/), set rootDir below to it.
+services:
+  - type: web
+    name: calfit-api
+    runtime: node
+    # rootDir: server
+    # free sleeps after ~15 idle minutes (the first request then takes ~1 minute, and the fee reminder job
+    # does not run while asleep). Use starter or above for real users.
+    plan: free
+    region: singapore
+    # Dev dependencies are needed to build (Nest CLI) and to migrate (Prisma CLI); NODE_ENV=production
+    # would otherwise make npm skip them.
+    buildCommand: npm ci --include=dev && npm run build
+    # Applies new database migrations, then starts the API.
+    startCommand: npx prisma migrate deploy && node dist/main.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: calfit-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      # Web, Android and iOS OAuth client IDs, comma-separated.
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+      # Text messages (adding a phone number, guardian consent for under-18s). disabled until MSG91 is set up:
+      # people under 18 cannot sign up meanwhile. To switch on: value msg91, and add MSG91_AUTH_KEY and
+      # MSG91_OTP_TEMPLATE_ID in the Dashboard. The app picks it up without a new build.
+      - key: OTP_PROVIDER
+        value: disabled
+      - key: WHATSAPP_PROVIDER
+        value: disabled
+      - key: FEE_REMINDERS_JOB_ENABLED
+        value: "false"
+      # Optional: push notifications and the internal admin routes.
+      - key: EXPO_ACCESS_TOKEN
+        sync: false
+      - key: ADMIN_API_KEY
+        sync: false
+
+databases:
+  - name: calfit-db
+    databaseName: calfit
+    # Render's free databases are deleted after a trial period; use a paid plan before storing real data.
+    plan: free
+    region: singapore

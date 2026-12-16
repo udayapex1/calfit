@@ -1,0 +1,349 @@
+/**
+ * Response shapes of the backend, from docs/api/*.md (the OpenAPI file only describes most request bodies).
+ * `npm run api:check` compares them with every captured response in the docs.
+ */
+export type Role = 'OWNER' | 'TRAINER' | 'MEMBER'
+export type PlanKind = 'WORKOUT' | 'DIET'
+/** YYYY-MM-DD, a calendar day in India. */
+export type Day = string
+/** ISO 8601 date-time in UTC. */
+export type Instant = string
+
+export interface Page<T> { items: T[]; nextCursor: string | null }
+
+// Auth and profile
+
+export interface OtpRequested { expiresInSeconds: number; resendAfterSeconds: number }
+export interface PhoneVerified { phoneVerified: true; phoneMasked: string; linkedGyms: number }
+export interface GuardianRequested extends OtpRequested { guardianPhoneMasked: string }
+export interface Tokens { accessToken: string; refreshToken: string; tokenType: string; expiresIn: number; refreshExpiresAt: Instant }
+export interface SignedIn extends Tokens {
+  isNewUser: boolean
+  user: { id: string; username: string | null; name: string | null; avatarUrl: string | null; phoneVerified: boolean; profileCompleted: boolean }
+}
+export interface Profile {
+  id: string
+  username: string | null
+  name: string | null
+  bio: string | null
+  privacy: 'PUBLIC' | 'PRIVATE'
+  dateOfBirth: Day | null
+  ageGroup: 'MINOR' | 'ADULT' | null
+  profileCompleted: boolean
+  profileNextStep: 'PROFILE_DETAILS' | 'GUARDIAN_CONSENT' | 'GUARDIAN_VERIFICATION' | 'DONE'
+  guardianConsent: { required: boolean; status: 'NOT_REQUIRED' | 'NOT_STARTED' | 'PENDING' | 'VERIFIED'; guardianPhoneMasked: string | null }
+}
+export interface Membership { gymId: string; gymName: string; role: Role; status: 'INVITED' | 'PENDING' | 'ACTIVE' }
+/** phone is optional: null until the person adds and verifies one (Account > Mobile number). */
+/** smsAvailable is false while the server sends no text messages: no phone number can be added, and under-18s cannot sign up. */
+export interface Me extends Profile { phone: string | null; phoneVerified: boolean; email: string | null; smsAvailable: boolean; avatarUrl: string | null; createdAt: Instant; gyms: Membership[] }
+
+// Gyms
+
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+export type Weekday = (typeof WEEKDAYS)[number]
+export type Timings = Partial<Record<Weekday, [string, string][]>>
+export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'GRACE' | 'READ_ONLY'
+export interface Subscription {
+  status: SubscriptionStatus
+  trialEndsAt: Instant
+  trialDaysLeft: number | null
+  currentPeriodEnd: Instant | null
+  graceEndsAt: Instant | null
+  pricePerMonth: number
+  monthlyMessageLimit: number
+}
+export interface Gym {
+  id: string
+  name: string
+  description: string | null
+  address: string | null
+  city: string | null
+  state: string | null
+  pincode: string | null
+  latitude: number
+  longitude: number
+  checkInRadiusM: number
+  timezone: string
+  timings: Timings | null
+  logoUrl: string | null
+  coverUrl: string | null
+  isVerified: boolean
+  status: 'ACTIVE' | 'SUSPENDED'
+  createdAt: Instant
+  myRole: Role
+  myRoles: Role[]
+  // Owners only:
+  code?: string
+  pendingJoinRequests?: number
+  subscription?: Subscription | null
+}
+export interface GymPreview {
+  name: string
+  description: string | null
+  address: string | null
+  city: string | null
+  state: string | null
+  logoUrl: string | null
+  coverUrl: string | null
+  isVerified: boolean
+  memberCount: number
+  myRoles: Role[]
+  myRequest: { status: 'PENDING' | 'ACTIVE' | 'INVITED' | 'REJECTED' | 'REMOVED' } | null
+}
+export interface Joined { gymId: string; gymName: string; status: 'PENDING' | 'ACTIVE'; autoApproved: boolean }
+export interface Accepted { gymId: string; gymName: string; status: 'ACTIVE' }
+export interface JoinRequest {
+  memberId: string
+  requestedAt: Instant
+  whatsappConsent: boolean
+  user: { id: string; name: string | null; username: string | null; avatarUrl: string | null; phoneMasked: string }
+}
+export interface JoinDecision { memberId: string; status: 'ACTIVE' | 'REJECTED' }
+
+// Dashboard
+
+export interface Dashboard {
+  gymId: string
+  date: Day
+  month: string
+  members: { active: number; invited: number; pendingRequests: number; joinedThisMonth: number; leftThisMonth: number }
+  attendance: { today: number; last7Days: { date: Day; count: number }[]; dailyAverage30: number }
+  quietMembers: { days: number; count: number }
+  fees: {
+    collectedThisMonth: number
+    overdue: { count: number; outstanding: number }
+    dueNext7Days: { count: number; amount: number }
+  }
+  team: { activeTrainers: number; activePlans: number }
+  subscription: Pick<Subscription, 'status' | 'trialEndsAt' | 'currentPeriodEnd' | 'graceEndsAt'> | null
+}
+export interface QuietMember {
+  memberId: string
+  userId: string | null
+  name: string | null
+  username: string | null
+  avatarUrl: string | null
+  phone: string | null
+  lastCheckInDate: Day | null
+  joinedOn: Day | null
+  daysSince: number | null
+}
+export interface QuietMembers extends Page<QuietMember> { days: number }
+export interface TrendMonth { month: string; joined: number; left: number; collected: number }
+export interface Trends { months: TrendMonth[] }
+
+// Members
+
+export type MemberStatus = 'ACTIVE' | 'INVITED' | 'PENDING' | 'REMOVED' | 'REJECTED'
+export interface Member {
+  memberId: string
+  userId: string | null
+  status: MemberStatus
+  registered: boolean
+  name: string | null
+  username: string | null
+  avatarUrl: string | null
+  phone: string | null
+  phoneMasked: string | null
+  joinedAt: Instant | null
+  addedAt: Instant
+  whatsappConsent: boolean
+}
+export interface MemberDetail extends Member { approvedAt: Instant | null; removedAt: Instant | null; whatsappConsentAt: Instant | null }
+export interface MemberSummary { active: number; invited: number; pending: number; removed: number }
+
+// CSV imports
+
+export interface ImportRow {
+  row: number
+  outcome: 'VALID' | 'IMPORTED' | 'INVALID' | 'DUPLICATE' | 'FAILED'
+  duplicateOf?: number
+  errors?: { field: string | null; code: string; message: string }[]
+  memberId?: string
+  feeId?: string | null
+}
+export interface ImportPreview { fileName: string; totalRows: number; counts: { valid: number; invalid: number; duplicate: number }; rows: ImportRow[] }
+export interface ImportCounts { created: number; skipped: number; failed: number }
+export interface ImportResult { importId: string; fileName: string; status: 'COMPLETED'; totalRows: number; counts: ImportCounts; rows: ImportRow[] }
+export interface ImportSummary {
+  importId: string
+  fileName: string
+  status: 'PROCESSING' | 'COMPLETED' | 'FAILED'
+  totalRows: number
+  importedRows: number
+  failedRows: number
+  createdAt: Instant
+  completedAt: Instant | null
+}
+export interface ImportDetail extends ImportSummary { uploadedById: string; counts: ImportCounts; rows: ImportRow[] }
+
+// Check-ins and streaks
+
+export interface CheckInQr { gymId: string; token: string; qrPayload: string; issuedAt: Instant; expiresAt: Instant; refreshAfterSeconds: number }
+export interface CheckIn {
+  checkInId: string
+  gymId: string
+  date: Day
+  checkedInAt: Instant
+  source: 'QR' | 'MANUAL'
+  distanceM: number | null
+  voided: boolean
+}
+export interface Badge { code: string; name: string; description: string | null; threshold: number }
+export interface Streak {
+  status: 'NONE' | 'ALIVE' | 'CHECKED_IN_TODAY' | 'BROKEN'
+  currentStreak: number
+  longestStreak: number
+  totalCheckIns: number
+  lastCheckInDate: Day | null
+  streakStartDate: Day | null
+  checkedInToday: boolean
+  restDay: { enabled: boolean; pending: boolean; availableFrom: Day | null }
+  badges: (Badge & { awardedAt: Instant })[]
+  nextBadge: (Badge & { daysToGo: number }) | null
+}
+export interface CheckInResult { checkIn: CheckIn; streak: Streak; newBadges: Badge[] }
+export interface VoidResult { checkIn: CheckIn; streak: Streak }
+export interface AttendanceEntry {
+  checkInId: string
+  memberId: string | null
+  userId: string
+  name: string | null
+  username: string | null
+  avatarUrl: string | null
+  checkedInAt: Instant
+  source: 'QR' | 'MANUAL'
+  distanceM: number | null
+  voided: boolean
+  voidedAt: Instant | null
+  voidReason: string | null
+}
+export interface Attendance extends Page<AttendanceEntry> { date: Day }
+export interface MyCheckIn { checkInId: string; gymId: string; gymName: string; date: Day; checkedInAt: Instant; source: 'QR' | 'MANUAL'; voided: boolean }
+export interface Holiday { id: string; date: Day; reason: string | null }
+
+// Trainers, templates and plans
+
+export interface Trainer {
+  trainerId: string
+  userId: string | null
+  status: 'INVITED' | 'ACTIVE' | 'REMOVED'
+  registered: boolean
+  name: string | null
+  username: string | null
+  avatarUrl: string | null
+  phone: string | null
+  phoneMasked: string | null
+  joinedAt: Instant | null
+  addedAt: Instant
+  removedAt: Instant | null
+  assignedMembers: number
+}
+export interface TrainerAssignment { trainerId: string; memberId: string; assignedAt: Instant; created: boolean }
+export interface AssignedMember { memberId: string; userId: string | null; name: string | null; username: string | null; avatarUrl: string | null; assignedAt: Instant }
+export interface Author { userId: string; name: string | null }
+export interface Exercise { dayLabel: string; exerciseName: string; sets: number; reps: string; restSeconds: number | null; notes: string | null }
+export interface Meal {
+  dayLabel: string | null
+  mealName: string
+  timeOfDay: string | null
+  description: string
+  calories: number | null
+  proteinG: number | null
+  carbsG: number | null
+  fatG: number | null
+}
+export interface TemplateSummary {
+  templateId: string
+  kind: PlanKind
+  title: string
+  description: string | null
+  itemCount: number
+  createdBy: Author
+  createdAt: Instant
+  updatedAt: Instant
+}
+export interface WorkoutTemplate extends TemplateSummary { exercises: Exercise[] }
+export interface DietTemplate extends TemplateSummary { targetCalories: number | null; meals: Meal[] }
+export interface PlanAssignment {
+  assignmentId: string
+  kind: PlanKind
+  planId: string
+  title: string
+  status: 'ACTIVE' | 'ARCHIVED'
+  note: string | null
+  startDate: Day | null
+  endDate: Day | null
+  sentAt: Instant
+  viewedAt: Instant | null
+  assignedBy: Author
+}
+export interface PlansSent { assignments: PlanAssignment[] }
+export interface MyPlan extends PlanAssignment { gym: { gymId: string; gymName: string } }
+export interface MyPlanDetail extends MyPlan {
+  plan: { title: string; description: string | null; exercises?: Exercise[]; targetCalories?: number | null; meals?: Meal[] }
+}
+
+// Fees
+
+export interface FeePlan { planId: string; name: string; description: string | null; durationDays: number; price: number; isActive: boolean; createdAt: Instant }
+export type FeeStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'OVERDUE' | 'WAIVED'
+export type PaymentMethod = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'OTHER'
+export interface Payment {
+  paymentId: string
+  receiptNo: string
+  kind: 'PAYMENT' | 'REVERSAL'
+  amount: number
+  method: PaymentMethod
+  paidAt: Instant
+  note: string | null
+  reversesReceiptNo: string | null
+  reversed: boolean
+  recordedById: string
+}
+export interface FeeBase {
+  feeId: string
+  plan: { planId: string; name: string } | null
+  periodStart: Day
+  periodEnd: Day
+  dueDate: Day
+  amount: number
+  amountPaid: number
+  balance: number
+  waivedAmount: number
+  status: FeeStatus
+  paidAt: Instant | null
+  createdAt: Instant
+}
+export interface Fee extends FeeBase {
+  memberId: string
+  member: { name: string | null; phone: string | null; phoneMasked: string | null; status: MemberStatus }
+}
+export interface FeeDetail extends Fee { payments: Payment[] }
+export interface MyFee extends FeeBase { payments: Payment[] }
+export interface PaymentResult { payment: Payment; fee: FeeDetail }
+
+// Noticeboard and notifications
+
+export interface Broadcast {
+  broadcastId: string
+  title: string
+  body: string
+  isPinned: boolean
+  pinnedUntil: Instant | null
+  recipientsCount: number
+  sentAt: Instant
+  createdBy: Author
+}
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string }
+export interface AppNotification {
+  id: string
+  type: string
+  title: string
+  body: string | null
+  data: NotificationData | null
+  gymId: string | null
+  readAt: Instant | null
+  createdAt: Instant
+}
