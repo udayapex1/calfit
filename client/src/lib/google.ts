@@ -12,7 +12,7 @@ import { TurboModuleRegistry } from 'react-native'
  */
 // Checked without loading the library: loading it without its native part is a fatal error in development,
 // even inside try/catch.
-const hasNativeGoogle = () => TurboModuleRegistry.get('RNGoogleSignin') != null
+const hasNativeGoogle = () => TurboModuleRegistry?.get('RNGoogleSignin') != null
 
 export const usesTestGoogle =
   __DEV__ &&

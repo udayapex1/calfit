@@ -31,7 +31,9 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-status-bar',
     'expo-sharing',
-    ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 160, backgroundColor: '#E4DCFB' }],
+    // Deliberately blank: the logo is drawn by the opening animation (src/components/Intro.tsx), which starts from an empty
+    // screen. Without an image Android 12+ would show the app icon here.
+    ['expo-splash-screen', { image: './assets/splash-blank.png', imageWidth: 160, backgroundColor: '#E4DCFB' }],
     [
       'expo-camera',
       { cameraPermission: 'CALFIT uses the camera to scan the check-in code at your gym.', recordAudioAndroid: false, microphonePermission: false },

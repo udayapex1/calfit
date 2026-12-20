@@ -6,7 +6,7 @@ import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { clearLocalSession, useMe } from '@/api/auth'
@@ -17,6 +17,7 @@ import { Screen } from '@/components/Screen'
 import { ErrorState } from '@/components/States'
 import { Button } from '@/components/ui'
 import { Logo } from '@/components/Brand'
+import { Intro } from '@/components/Intro'
 import { usePush } from '@/features/account/push'
 import { useSession } from '@/state/session'
 import { color } from '@/theme'
@@ -36,7 +37,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <Navigation />
+        <Opening />
         <OfflineBar />
         <Toasts />
       </SafeAreaProvider>
@@ -44,12 +45,31 @@ export default function RootLayout() {
   )
 }
 
+/** The app, under the opening animation until that has played and the account is known. */
+function Opening() {
+  const [intro, setIntro] = useState(true)
+  const waiting = useWaiting()
+  const done = useCallback(() => setIntro(false), [])
+  return (
+    <>
+      <Navigation />
+      {intro && <Intro waiting={waiting} onShown={hideSplash} onDone={done} />}
+    </>
+  )
+}
+const hideSplash = () => void SplashScreen.hideAsync()
+
+function useWaiting() {
+  const status = useSession((s) => s.status)
+  const { data: me, error } = useMe()
+  return status === 'loading' || (status === 'signedIn' && !me && !error)
+}
+
 function Navigation() {
   const status = useSession((s) => s.status)
   const { data: me, error, refetch, isFetching } = useMe()
   const signedOut = status === 'signedOut'
-  const waiting = status === 'loading' || (status === 'signedIn' && !me && !error)
-  useEffect(() => { if (!waiting) void SplashScreen.hideAsync() }, [waiting])
+  const waiting = useWaiting()
 
   const ready = status === 'signedIn' && me?.profileNextStep === 'DONE'
   usePush(ready)
