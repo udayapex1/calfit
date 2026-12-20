@@ -8,6 +8,7 @@ import type { Lift, WorkoutLog } from '../generated/prisma/client.js';
 import { GymAccessService } from '../gyms/gym-access.service.js';
 import { conflict } from '../gyms/gym-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PostWriterService } from '../social/post-writer.service.js';
 import { beats, bestSet, recordHistory, volumeKg, weekStart } from './lifts.js';
 import type { SetEntry } from './lifts.js';
 import { liftNotFound, workoutNotFound } from './workout-errors.js';
@@ -65,6 +66,7 @@ export class WorkoutsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: GymAccessService,
+    private readonly posts: PostWriterService,
   ) {}
 
   async log(userId: string, dto: WorkoutDto) {
@@ -133,7 +135,9 @@ export class WorkoutsService {
       }
       throw error;
     }
-    return { workout: toWorkoutView(workout), newRecords: await this.newRecords(userId, workout.id) };
+    const newRecords = await this.newRecords(userId, workout.id);
+    await this.posts.records(userId, workout.id, newRecords);
+    return { workout: toWorkoutView(workout), newRecords };
   }
 
   async list(userId: string, query: WorkoutListQuery) {

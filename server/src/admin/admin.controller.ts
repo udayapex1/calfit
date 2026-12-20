@@ -7,7 +7,16 @@ import { parseWith } from '../common/validation/parse-with.js';
 import { isUuid } from '../common/uuid.js';
 import { AdminApiKeyGuard } from './admin-api-key.guard.js';
 import { AdminGymsService } from './admin-gyms.service.js';
-import { auditLogSchema, gymStatusSchema, listGymsSchema, subscriptionSchema } from './admin.schemas.js';
+import { AdminReportsService } from './admin-reports.service.js';
+import {
+  auditLogSchema,
+  gymStatusSchema,
+  listGymsSchema,
+  listReportsSchema,
+  resolveReportSchema,
+  subscriptionSchema,
+  userStatusSchema,
+} from './admin.schemas.js';
 import { AdminService } from './admin.service.js';
 
 @ApiTags('Internal admin')
@@ -19,6 +28,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly gyms: AdminGymsService,
+    private readonly reports: AdminReportsService,
   ) {}
 
   @Get('gyms')
@@ -90,5 +100,46 @@ export class AdminController {
       ...(input.status ? { status: input.status } : {}),
       ...(input.trialEndsAt ? { trialEndsAt: new Date(input.trialEndsAt) } : {}),
     }, client.ip);
+  }
+
+  @Get('reports')
+  @ApiOperation({ summary: 'What people reported in the app, oldest first' })
+  @ApiQuery({ name: 'status', required: false, enum: ['OPEN', 'REVIEWING', 'ACTIONED', 'DISMISSED'], description: 'Default OPEN' })
+  @ApiQuery({ name: 'limit', required: false, description: '1-100, default 50' })
+  @ApiQuery({ name: 'cursor', required: false, description: 'nextCursor of the previous page' })
+  listReports(@Query() query: unknown) {
+    return this.reports.list(parseWith(listReportsSchema, query));
+  }
+
+  @Patch('reports/:reportId')
+  @ApiOperation({
+    summary: 'Answer a report',
+    description: 'Closes every open report about the same thing. SUSPEND_USER on a post also removes the post.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['action'],
+      properties: { action: { type: 'string', enum: ['DISMISS', 'REMOVE_POST', 'SUSPEND_USER'] }, note: { type: 'string', maxLength: 200 } },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'REPORT_NOT_FOUND' })
+  @ApiResponse({ status: 409, description: 'REPORT_ALREADY_RESOLVED or REPORT_IS_NOT_ABOUT_A_POST' })
+  resolveReport(@Param('reportId') reportId: string, @Body() body: unknown, @ClientInfo() client: ClientDetails) {
+    return this.reports.resolve(reportId, parseWith(resolveReportSchema, body), client.ip);
+  }
+
+  @Patch('users/:userId/status')
+  @ApiOperation({ summary: 'Suspend or reactivate a person', description: 'Nothing is deleted. The reason is kept in the audit log.' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['status', 'reason'],
+      properties: { status: { type: 'string', enum: ['ACTIVE', 'SUSPENDED'] }, reason: { type: 'string', minLength: 3, maxLength: 200 } },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'USER_NOT_FOUND' })
+  setUserStatus(@Param('userId') userId: string, @Body() body: unknown, @ClientInfo() client: ClientDetails) {
+    return this.reports.setUserStatus(userId, parseWith(userStatusSchema, body), client.ip);
   }
 }

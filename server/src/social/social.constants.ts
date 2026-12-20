@@ -1,0 +1,25 @@
+// Following, the feed and cheers are for adults. This is fixed, unlike the guardian-consent rules.
+export const SOCIAL_MIN_AGE = 18;
+
+export const MAX_FOLLOWING = 1000;
+export const PEOPLE_LIMIT = 30; // search results and suggestions: refine the search to see others
+export const PAGE_DEFAULT_LIMIT = 20;
+export const PAGE_MAX_LIMIT = 50;
+
+// A workout logged for a day further back than this is history, not news.
+export const RECORD_POST_MAX_DAYS_BACK = 7;
+
+// A follow, like or request by the same person about the same thing is told once in this time.
+export const REPEAT_NOTICE_HOURS = 24;
+
+export const MAX_REPORTS_PER_DAY = 20;
+
+// Fixed messages, so a cheer can never be used to send abuse.
+export const CHEERS = {
+  STRONG: 'Strong work! Keep it going.',
+  FIRE: 'You are on fire. Keep that streak alive!',
+  PROUD: 'Proud of you. See you at the gym!',
+  MISS_YOU: 'We miss you at the gym. Come back soon!',
+} as const;
+export type CheerKind = keyof typeof CHEERS;
+export const CHEER_KINDS = Object.keys(CHEERS) as [CheerKind, ...CheerKind[]];

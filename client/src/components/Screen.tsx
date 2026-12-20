@@ -84,7 +84,7 @@ export function ListScreen<T>({ list, keyOf, row, empty, top: topContent, footer
     renderItem: render,
     keyboardShouldPersistTaps: 'handled',
     contentContainerStyle: [s.content, { gap, paddingTop: top + space.m, paddingBottom: footer ? space.xl : end }],
-    ListHeaderComponent: <View style={{ gap: space.l, paddingBottom: space.s }}><Header {...header} />{topContent}</View>,
+    ListHeaderComponent: <View style={{ gap: space.l, paddingBottom: space.s }}>{(header.title || header.back || header.right) && <Header {...header} />}{topContent}</View>,
     ListEmptyComponent: list.isPending ? <Loading /> : list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : <Empty {...empty} />,
     ListFooterComponent: list.isFetchingNextPage ? <Loading rows={1} /> : list.error && list.items.length ? <ErrorState error={list.error} onRetry={() => (list.hasNextPage ? list.fetchNextPage() : list.refetch())} /> : undefined,
     onEndReachedThreshold: 0.4,

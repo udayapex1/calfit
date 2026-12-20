@@ -125,6 +125,7 @@ export function makeCheckInDb() {
         return row;
       },
     },
+    post: { deleteMany: async () => ({ count: 0 }) }, // the feed is tested against a real database
     streakEvent: {
       findMany: async ({ where }: Row) => state.events.filter((e) => matches(e, where)),
       createMany: async ({ data, skipDuplicates }: Row) => {

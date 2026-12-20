@@ -38,6 +38,9 @@ const db = {
   imports: [],
   workouts: [],
   lifts: [],
+  follows: [],
+  blocks: [],
+  cheers: new Set(),
   receipt: 0,
 };
 const user = (phone, name, username, dob = "1995-04-12") => {
@@ -2078,6 +2081,7 @@ on("DELETE", "/users/me", ({ me, body }) => {
   for (const m of gyms) db.gyms.find((g) => g.id === m.gymId).status = "SUSPENDED";
   for (const m of own) m.status = "REMOVED";
   for (const k of ["workouts", "lifts"]) db[k] = db[k].filter((x) => x.userId !== me.id);
+  db.follows = db.follows.filter((f) => f.from !== me.id && f.to !== me.id);
   for (const [t, s] of db.sessions) if ((s.userId ?? s) === me.id) db.sessions.delete(t);
   Object.assign(me, { googleSub: null, email: null, phone: null, username: null, name: "Deleted account" });
 });
@@ -2104,7 +2108,7 @@ const climb = (userId, exercise) => {
     if (!up.length || beats(l, up.at(-1))) up.push(l);
   return up;
 };
-const workoutView = ({ userId, ...x }) => x;
+const workoutView = ({ userId, likes, hidden, ...x }) => x;
 const logWorkout = (u, body) => {
   let x = db.workouts.find((y) => y.workoutId === body.id);
   if (!x) {
@@ -2201,6 +2205,105 @@ on("POST", "/gyms/:gymId/lift-requests/:id/review", ({ g, p, body }) => {
     `${exName(l.exercise)}, ${l.weightKg} kg x ${l.reps}`, { gymId: g.id, liftId: l.id, exercise: l.exercise });
   return { liftId: l.id, status: l.status };
 }, w(staff));
+
+// Friends and the feed
+const uid = (id) => find(db.users, (u) => u.id === id && !hidden(id), "PERSON_NOT_FOUND");
+let viewer = null; // set by every social route, for the block rule
+const hidden = (id) => !!viewer && db.blocks.some((b) => (b.from === viewer && b.to === id) || (b.from === id && b.to === viewer));
+const tie = (from, to) => db.follows.find((f) => f.from === from && f.to === to);
+const yes = (from, to) => tie(from, to)?.ok === true;
+const nameOf = (u) => ({ userId: u.id, name: u.name, username: u.username, avatarUrl: null });
+const personView = (me, u) => {
+  const mine = tie(me.id, u.id), theirs = tie(u.id, me.id);
+  return {
+    ...nameOf(u), isPrivate: u.privacy === "PRIVATE",
+    relation: { isMe: u.id === me.id, follow: mine ? (mine.ok ? "FOLLOWING" : "REQUESTED") : "NONE", followsMe: !!theirs?.ok, requestedMe: !!theirs && !theirs.ok, friends: !!mine?.ok && !!theirs?.ok },
+  };
+};
+const gymsOf = (id) => db.ms.filter((m) => m.userId === id && m.status === "ACTIVE").map((m) => m.gymId);
+const sameGym = (a, b) => gymsOf(a).some((g) => gymsOf(b).includes(g));
+const shares = (u) => (u.sharing ??= { shareAchievements: true, shareCheckIns: false, isDiscoverable: false });
+const sees = (me, u) => u.id === me.id || u.privacy === "PUBLIC" || yes(me.id, u.id);
+const postsFor = (me, scope) =>
+  db.workouts.filter((x) => !x.hidden && x.loggedOn >= add(today(), -20)).flatMap((x) => {
+    const u = db.users.find((y) => y.id === x.userId);
+    if (!u.name || hidden(u.id) || !shares(u).shareAchievements || !sees(me, u) || !scope(u)) return [];
+    const records = db.lifts.filter((l) => l.workoutId === x.workoutId && l.status !== "REJECTED").flatMap((l) => {
+      const up = climb(u.id, l.exercise), i = up.indexOf(l);
+      return i < 0 ? [] : [{ exercise: l.exercise, name: exName(l.exercise), weightKg: l.weightKg, reps: l.reps, performedOn: l.day, verified: l.status === "VERIFIED", previousKg: up[i - 1]?.weightKg ?? null }];
+    });
+    if (!records.length) return [];
+    const likes = (x.likes ??= new Set());
+    return [{
+      postId: x.workoutId, kind: "RECORD", createdAt: x.loggedOn === today() ? x.createdAt : `${x.loggedOn}T12:30:00.000Z`, author: nameOf(u), isMine: u.id === me.id,
+      records, badge: null, gymName: null, likesCount: likes.size, likedByMe: likes.has(me.id),
+    }];
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const social = (method, path, fn) => on(method, path, (c) => { viewer = c.me.id; return fn(c); });
+social("GET", "/users/me/feed", ({ me, q }) => page(postsFor(me, (u) => (q.get("scope") === "gym" ? u.privacy === "PUBLIC" && sameGym(me.id, u.id) : u.id === me.id || yes(me.id, u.id))), q));
+social("GET", "/users/me/people/search", ({ me, q }) => {
+  const t = (q.get("q") ?? "").replace(/^@/, "").toLowerCase();
+  return { items: db.users.filter((u) => u.name && u.username && u.id !== me.id && !hidden(u.id) && (u.username === t || ((u.name.toLowerCase().includes(t) || u.username.includes(t)) && (yes(me.id, u.id) || (u.privacy === "PUBLIC" && (shares(u).isDiscoverable || sameGym(me.id, u.id))))))).slice(0, 30).map((u) => personView(me, u)) };
+});
+social("GET", "/users/me/people/suggestions", ({ me }) => ({ items: db.users.filter((u) => u.name && u.username && u.id !== me.id && !hidden(u.id) && u.privacy === "PUBLIC" && sameGym(me.id, u.id) && !tie(me.id, u.id)).slice(0, 30).map((u) => personView(me, u)) }));
+social("GET", "/users/me/follow-requests", ({ me }) => ({ items: db.follows.filter((f) => f.to === me.id && !f.ok).map((f) => personView(me, uid(f.from))) }));
+social("POST", "/users/me/follow-requests/:id", ({ me, p, body }) => {
+  const f = find(db.follows, (x) => x.from === p.id && x.to === me.id && !x.ok, "FOLLOW_REQUEST_NOT_FOUND");
+  if (body.accept) f.ok = true;
+  else db.follows = db.follows.filter((x) => x !== f);
+  return personView(me, uid(p.id));
+});
+social("GET", "/users/me/blocked", ({ me }) => ({ items: db.blocks.filter((b) => b.from === me.id).map((b) => nameOf(db.users.find((u) => u.id === b.to))) }));
+social("GET", "/users/me/sharing", ({ me }) => shares(me));
+social("PATCH", "/users/me/sharing", ({ me, body }) => Object.assign(shares(me), body));
+social("GET", "/people/:id", ({ me, p }) => {
+  const u = uid(p.id), view = personView(me, u), open = sees(me, u);
+  return {
+    ...view, bio: open ? u.bio : null, followersCount: db.follows.filter((f) => f.to === u.id && f.ok).length, followingCount: db.follows.filter((f) => f.from === u.id && f.ok).length,
+    canSeeActivity: open, gyms: [...new Set(gymsOf(u.id))].filter((g) => view.relation.friends || gymsOf(me.id).includes(g)).map((g) => ({ gymId: g, name: db.gyms.find((x) => x.id === g).name })),
+    stats: open && shares(u).shareAchievements ? {
+      currentStreak: 3, longestStreak: 9, badges: [{ code: "STREAK_7", name: "7 Day Streak", threshold: 7 }],
+      records: EXERCISES.flatMap(({ key, name }) => { const l = climb(u.id, key).at(-1); return l ? [{ exercise: key, name, weightKg: l.weightKg, reps: l.reps, performedOn: l.day, verified: l.status === "VERIFIED" }] : []; }),
+    } : null,
+    canCheer: view.relation.friends && !db.cheers.has(`${me.id}${u.id}${today()}`),
+  };
+});
+social("GET", "/people/:id/posts", ({ me, p, q }) => page(postsFor(me, (u) => u.id === p.id), q));
+for (const [side, at, other] of [["followers", "to", "from"], ["following", "from", "to"]])
+  social("GET", `/people/:id/${side}`, ({ me, p, q }) => page(sees(me, uid(p.id)) ? db.follows.filter((f) => f[at] === p.id && f.ok && !hidden(f[other])).map((f) => personView(me, uid(f[other]))) : [], q));
+const unlink = (from, to) => { db.follows = db.follows.filter((f) => !(f.from === from && f.to === to)); };
+social("PUT", "/people/:id/follow", ({ me, p }) => {
+  const u = uid(p.id);
+  if (u.id === me.id) throw new Fail(409, "CANNOT_FOLLOW_YOURSELF");
+  if (!tie(me.id, u.id)) {
+    const ok = u.privacy === "PUBLIC";
+    db.follows.push({ from: me.id, to: u.id, ok });
+    note(u, ok ? "FOLLOW" : "FOLLOW_REQUEST", ok ? "New follower" : "New follow request", `${me.name} ${ok ? "follows you now" : "wants to follow you"}.`, { userId: me.id });
+  }
+  return personView(me, u);
+});
+social("DELETE", "/people/:id/follow", ({ me, p }) => { unlink(me.id, p.id); return personView(me, uid(p.id)); });
+social("DELETE", "/people/:id/follower", ({ me, p }) => { unlink(p.id, me.id); return personView(me, uid(p.id)); });
+social("POST", "/people/:id/cheer", ({ me, p }) => {
+  const u = uid(p.id), key = `${me.id}${u.id}${today()}`;
+  if (!personView(me, u).relation.friends) throw new Fail(403, "NOT_FRIENDS");
+  if (db.cheers.has(key)) throw new Fail(409, "ALREADY_CHEERED");
+  db.cheers.add(key);
+  note(u, "CHEER", `${me.name} cheers you on`, "Strong work! Keep it going.", { userId: me.id });
+  return { sent: true };
+});
+social("PUT", "/people/:id/block", ({ me, p }) => { uid(p.id); unlink(me.id, p.id); unlink(p.id, me.id); db.blocks.push({ from: me.id, to: p.id }); });
+social("DELETE", "/people/:id/block", ({ me, p }) => { db.blocks = db.blocks.filter((b) => !(b.from === me.id && b.to === p.id)); });
+social("POST", "/people/:id/report", () => ({ received: true }));
+social("POST", "/posts/:id/report", () => ({ received: true }));
+for (const [method, on] of [["PUT", true], ["DELETE", false]])
+  social(method, "/posts/:id/like", ({ me, p }) => {
+    const x = find(db.workouts, (y) => y.workoutId === p.id, "POST_NOT_FOUND"), likes = (x.likes ??= new Set());
+    likes[on ? "add" : "delete"](me.id);
+    return { postId: p.id, likedByMe: on, likesCount: likes.size };
+  });
+social("DELETE", "/posts/:id", ({ me, p }) => { find(db.workouts, (y) => y.workoutId === p.id && y.userId === me.id, "POST_NOT_FOUND").hidden = true; });
+many.slice(0, 2).forEach((m, i) => db.follows.push({ from: mem.id, to: m.userId, ok: true }, ...(i ? [] : [{ from: m.userId, to: mem.id, ok: true }])));
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"),

@@ -50,8 +50,8 @@ export class NotificationsService implements OnModuleDestroy {
     await this.flush();
   }
 
-  // Stores the items in-app, then pushes them in the background.
-  async dispatch(items: readonly NotificationInput[]): Promise<void> {
+  // Stores the items in-app, then pushes them in the background. push: false is for things not worth a buzz.
+  async dispatch(items: readonly NotificationInput[], { push = true }: { push?: boolean } = {}): Promise<void> {
     if (items.length === 0) return;
     try {
       await this.prisma.notification.createMany({ data: items.map(toNotificationRow) });
@@ -59,7 +59,7 @@ export class NotificationsService implements OnModuleDestroy {
       this.logger.error(`Could not store ${items.length} notification(s): ${errorName(error)}`);
       return;
     }
-    this.push(items);
+    if (push) this.push(items);
   }
 
   // Push only, for callers that have stored the in-app rows in their own transaction.

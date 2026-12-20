@@ -336,7 +336,7 @@ export interface Broadcast {
   sentAt: Instant
   createdBy: Author
 }
-export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string }
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string }
 export interface AppNotification {
   id: string
   type: string
@@ -374,3 +374,35 @@ export interface LeaderboardEntry extends LiftSet { rank: number; userId: string
 export interface Leaderboard { exercise: string; name: string; verifiedOnly: boolean; items: LeaderboardEntry[]; me: LeaderboardEntry | null }
 export interface LiftRequest extends LiftSet { liftId: string; exercise: string; name: string; performedOn: Day; requestedAt: Instant | null; user: { id: string; name: string | null; username: string | null } }
 export interface LiftReviewed { liftId: string; status: 'VERIFIED' | 'REJECTED' }
+
+// Friends and the feed
+
+export type FollowState = 'NONE' | 'REQUESTED' | 'FOLLOWING'
+export interface Relation { isMe: boolean; follow: FollowState; followsMe: boolean; requestedMe: boolean; friends: boolean }
+export interface PersonName { userId: string; name: string | null; username: string | null; avatarUrl: string | null }
+export interface Person extends PersonName { isPrivate: boolean; relation: Relation }
+export interface PostRecord extends LiftSet { exercise: string; name: string; performedOn: Day; verified: boolean; previousKg: number | null }
+export interface FeedPost {
+  postId: string
+  kind: 'RECORD' | 'BADGE' | 'CHECK_IN'
+  createdAt: Instant
+  author: PersonName
+  isMine: boolean
+  records: PostRecord[]
+  badge: { code: string; name: string; threshold: number } | null
+  gymName: string | null
+  likesCount: number
+  likedByMe: boolean
+}
+export interface Liked { postId: string; likedByMe: boolean; likesCount: number }
+/** stats is null when the person does not show them to you. */
+export interface PersonProfile extends Person {
+  bio: string | null
+  followersCount: number
+  followingCount: number
+  canSeeActivity: boolean
+  gyms: { gymId: string; name: string }[]
+  stats: { currentStreak: number; longestStreak: number; badges: { code: string; name: string; threshold: number }[]; records: (LiftSet & { exercise: string; name: string; performedOn: Day; verified: boolean })[] } | null
+  canCheer: boolean
+}
+export interface Sharing { shareAchievements: boolean; shareCheckIns: boolean; isDiscoverable: boolean }

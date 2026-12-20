@@ -27,3 +27,22 @@ export const subscriptionSchema = z
     trialEndsAt: z.string().datetime({ offset: true }).optional(),
   })
   .refine((value) => value.status !== undefined || value.trialEndsAt !== undefined, 'Provide status or trialEndsAt');
+
+export const listReportsSchema = z.object({
+  status: z.enum(['OPEN', 'REVIEWING', 'ACTIONED', 'DISMISSED']).default('OPEN'),
+  limit,
+  cursor,
+});
+export type ListReportsQuery = z.infer<typeof listReportsSchema>;
+
+export const resolveReportSchema = z.strictObject({
+  action: z.enum(['DISMISS', 'REMOVE_POST', 'SUSPEND_USER']),
+  note: z.string().trim().min(3).max(200).optional(),
+});
+export type ResolveReportDto = z.infer<typeof resolveReportSchema>;
+
+export const userStatusSchema = z.strictObject({
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+  reason: z.string().trim().min(3).max(200),
+});
+export type UserStatusDto = z.infer<typeof userStatusSchema>;

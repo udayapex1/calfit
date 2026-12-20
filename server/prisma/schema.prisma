@@ -115,6 +115,13 @@ enum FollowStatus {
   ACCEPTED
 }
 
+enum PostKind {
+  POST // written by a person
+  RECORD
+  BADGE
+  CHECK_IN
+}
+
 enum ContentStatus {
   ACTIVE
   HIDDEN
@@ -172,6 +179,7 @@ enum NotificationType {
   TRAINER_INVITE
   TRIAL_ENDING
   STREAK_REMINDER
+  CHEER // a friend sent encouragement
   LIFT_REVIEWED // a trainer or owner confirmed or declined a personal record
 }
 
@@ -243,7 +251,9 @@ model User {
   dateOfBirth        DateTime?      @db.Date
   profileCompletedAt DateTime?
   privacy            AccountPrivacy @default(PUBLIC)
-  isDiscoverable     Boolean        @default(false) // opt-in only (Phase 2 discovery)
+  isDiscoverable     Boolean        @default(false) // opt-in only: people outside their gyms can find them by name
+  shareAchievements  Boolean        @default(true) // records and badges appear in the feed of those who may see them
+  shareCheckIns      Boolean        @default(false) // opt-in only: friends (who follow each other) see each check-in
   status             UserStatus     @default(ACTIVE)
   platformRole       PlatformRole   @default(NONE) // moderators / admins of CALFIT itself
   // denormalised counters, updated in the same transaction as the action
@@ -277,6 +287,8 @@ model User {
   muting           Mute[]                @relation("Muter")
   mutedBy          Mute[]                @relation("Muted")
   reportsFiled     Report[]
+  cheersSent       Cheer[]               @relation("CheerFrom")
+  cheersReceived   Cheer[]               @relation("CheerTo")
   notifications    Notification[]
   workoutPlans     WorkoutPlan[]
   dietPlans        DietPlan[]
@@ -643,8 +655,9 @@ model CheckIn {
   voidedById  String?       @db.Uuid // plain id
   createdAt   DateTime      @default(now())
 
-  user User @relation(fields: [userId], references: [id])
-  gym  Gym  @relation(fields: [gymId], references: [id])
+  user User  @relation(fields: [userId], references: [id])
+  gym  Gym   @relation(fields: [gymId], references: [id])
+  post Post?
 
   @@index([userId, checkInDate(sort: Desc)])
   @@index([gymId, checkInDate]) // at-risk members, daily attendance
@@ -706,6 +719,7 @@ model UserBadge {
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   badge Badge @relation(fields: [badgeId], references: [id])
+  post  Post?
 
   @@id([userId, badgeId])
   @@map("user_badges")
@@ -735,6 +749,7 @@ model WorkoutLog {
 
   user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   lifts Lift[]
+  post  Post?
 
   @@index([userId, loggedOn(sort: Desc)])
   @@map("workout_logs")
@@ -774,7 +789,13 @@ model Lift {
 model Post {
   id            String        @id @default(uuid()) @db.Uuid
   authorId      String        @db.Uuid
+  kind          PostKind      @default(POST)
   gymId         String?       @db.Uuid // gym tag shown on the post
+  // What an automatic post is about. It goes when that goes: a deleted workout, a badge or check-in taken back.
+  workoutId     String?       @unique @db.Uuid // kind = RECORD
+  records       Json? // kind = RECORD: [{ liftId, previousKg }], the lifts that were records when logged
+  badgeId       Int? // kind = BADGE
+  checkInId     String?       @unique @db.Uuid // kind = CHECK_IN
   caption       String?
   status        ContentStatus @default(ACTIVE)
   likesCount    Int           @default(0)
@@ -783,12 +804,16 @@ model Post {
   updatedAt     DateTime      @updatedAt
   deletedAt     DateTime?
 
-  author   User        @relation(fields: [authorId], references: [id])
+  author   User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
   gym      Gym?        @relation(fields: [gymId], references: [id], onDelete: SetNull)
+  workout  WorkoutLog? @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  badge    UserBadge?  @relation(fields: [authorId, badgeId], references: [userId, badgeId], onDelete: Cascade)
+  checkIn  CheckIn?    @relation(fields: [checkInId], references: [id], onDelete: Cascade)
   media    PostMedia[]
   likes    Like[]
   comments Comment[]
 
+  @@unique([authorId, badgeId])
   @@index([authorId, createdAt(sort: Desc)]) // profile grid
   @@index([gymId, createdAt(sort: Desc)]) // gym feed
   @@index([createdAt(sort: Desc)])
@@ -861,6 +886,23 @@ model Follow {
   @@id([followerId, followingId])
   @@index([followingId, status])
   @@map("follows")
+}
+
+// Encouragement between friends: one a day from one person to another.
+model Cheer {
+  id        String   @id @default(uuid()) @db.Uuid
+  fromId    String   @db.Uuid
+  toId      String   @db.Uuid
+  kind      String // a key of CHEERS in src/social/social.constants.ts
+  day       DateTime @db.Date // IST
+  createdAt DateTime @default(now())
+
+  from User @relation("CheerFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("CheerTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, day])
+  @@index([toId])
+  @@map("cheers")
 }
 
 model Block {

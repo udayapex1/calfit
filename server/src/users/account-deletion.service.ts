@@ -81,6 +81,11 @@ export class AccountDeletionService {
         await tx.like.deleteMany(own);
         await tx.follow.deleteMany({ where: { OR: [{ followerId: userId }, { followingId: userId }] } });
         await tx.block.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
+        await tx.cheer.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
+        // What others were told about this person carries the name.
+        await tx.notification.deleteMany({
+          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'CHEER'] }, data: { path: ['userId'], equals: userId } },
+        });
         await tx.mute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } });
         await tx.comment.deleteMany({ where: { authorId: userId } });
         await tx.post.deleteMany({ where: { authorId: userId } });
@@ -110,6 +115,8 @@ export class AccountDeletionService {
             profileCompletedAt: null,
             privacy: 'PRIVATE',
             isDiscoverable: false,
+            shareAchievements: false,
+            shareCheckIns: false,
             platformRole: 'NONE',
             followersCount: 0,
             followingCount: 0,

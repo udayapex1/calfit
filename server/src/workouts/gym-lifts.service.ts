@@ -34,7 +34,8 @@ export class GymLiftsService {
   ) {}
 
   // The best lift of each person who is active in the gym now, lifted at this gym. A PRIVATE profile (always the case
-  // under 18) is listed for that person only, and nobody else's rank shows that someone is missing.
+  // under 18) is listed for that person only, and a blocked person for neither side. Nobody else's rank shows that
+  // someone is missing.
   async leaderboard(userId: string, gymId: string, query: LeaderboardQuery) {
     await this.access.requireMember(userId, gymId);
     const allowed = query.verified ? Prisma.sql`l."status" = 'VERIFIED'` : Prisma.sql`l."status" <> 'REJECTED'`;
@@ -44,6 +45,9 @@ export class GymLiftsService {
         FROM "lifts" l
         JOIN "users" u ON u."id" = l."userId" AND u."status" = 'ACTIVE'
           AND (u."privacy" = 'PUBLIC' OR u."id" = ${userId}::uuid)
+          AND NOT EXISTS (SELECT 1 FROM "blocks" b
+                          WHERE (b."blockerId" = ${userId}::uuid AND b."blockedId" = u."id")
+                             OR (b."blockerId" = u."id" AND b."blockedId" = ${userId}::uuid))
         WHERE l."gymId" = ${gymId}::uuid AND l."exercise" = ${query.exercise} AND ${allowed}
           AND EXISTS (SELECT 1 FROM "gym_members" m
                       WHERE m."gymId" = l."gymId" AND m."userId" = l."userId" AND m."status" = 'ACTIVE')

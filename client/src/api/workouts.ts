@@ -8,7 +8,7 @@ export type WorkoutInput = BodyOf<'/api/v1/users/me/workouts', 'post'>
 
 const fitnessKey = ['me-fitness'] as const
 /** Everything that changes with a lift. */
-const changed = (gymId: string) => [['me-fitness'], ['me-workouts'], ['me-records'], ['gym', gymId, 'leaderboard']]
+const changed = (gymId: string) => [['me-fitness'], ['me-workouts'], ['me-records'], ['gym', gymId, 'leaderboard'], ['feed']]
 
 export const useExercises = () => useQuery({ queryKey: ['exercises'], queryFn: ({ signal }) => request<{ items: ExerciseOption[] }>('/users/me/exercises', { signal }), staleTime: 24 * 3600_000 })
 export const useFitness = () => useQuery({ queryKey: fitnessKey, queryFn: ({ signal }) => request<Fitness>('/users/me/fitness', { signal }) })
@@ -19,7 +19,7 @@ export const useWorkout = (id: string) => useQuery({ queryKey: ['me-workouts', i
 export const useLogWorkout = (gymId: string, onDone: (r: WorkoutSaved) => void) =>
   useWrite<WorkoutInput, WorkoutSaved>({ run: (body) => request('/users/me/workouts', { method: 'POST', body }), refresh: changed(gymId), onDone })
 export const useDeleteWorkout = (gymId: string, onDone: () => void) =>
-  useWrite<string, void>({ run: (id) => request(`/users/me/workouts/${id}`, { method: 'DELETE' }), refresh: [['me-fitness'], ['me-workouts', 'list'], ['me-records'], ['gym', gymId, 'leaderboard']], onDone })
+  useWrite<string, void>({ run: (id) => request(`/users/me/workouts/${id}`, { method: 'DELETE' }), refresh: [['me-fitness'], ['me-workouts', 'list'], ['me-records'], ['gym', gymId, 'leaderboard'], ['feed']], onDone })
 export const useAskVerification = (gymId: string, onDone: () => void) =>
   useWrite<string, Lift>({ run: (id) => request(`/users/me/lifts/${id}/request-verification`, { method: 'POST' }), refresh: changed(gymId), onDone })
 

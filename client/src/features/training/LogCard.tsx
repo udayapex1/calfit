@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Dumbbell, Trophy } from 'lucide-react-native'
+import { Dumbbell, History } from 'lucide-react-native'
 import { View } from 'react-native'
 
 import { Text } from '@/components/Text'
@@ -21,7 +21,7 @@ export function LogCard() {
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Button small label="Log workout" icon={Dumbbell} style={{ flexGrow: 1 }} onPress={() => router.push('/workouts/log')} />
-        <Button small variant="light" label="Leaderboard" icon={Trophy} style={{ flexGrow: 1 }} onPress={() => router.push('/leaderboard')} />
+        <Button small variant="light" label="History" icon={History} style={{ flexGrow: 1 }} onPress={() => router.push('/workouts')} />
       </View>
     </Card>
   )

@@ -19,7 +19,7 @@ import type { EngineEvent, IsExcused, RestDayConfig, StoredEvent, StreakState, S
 // The table delegates a streak change uses. Both the normal client and an interactive transaction client have them.
 export type StreakDb = Pick<
   PrismaService,
-  'checkIn' | 'streak' | 'streakEvent' | 'badge' | 'userBadge' | 'gymMember' | 'gymHoliday' | 'auditLog' | '$executeRaw' | '$queryRaw'
+  'checkIn' | 'streak' | 'streakEvent' | 'badge' | 'userBadge' | 'gymMember' | 'gymHoliday' | 'auditLog' | 'post' | '$executeRaw' | '$queryRaw'
 >;
 
 export interface BadgeView {

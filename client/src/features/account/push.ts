@@ -63,6 +63,11 @@ export async function stopPush() {
 /** Opens the screen a notification is about, in the right gym. */
 export function openNotification(type: string | undefined, data: NotificationData | null) {
   const me = queryClient.getQueryData<Me>(['me'])
+  // Between people, so no gym comes into it. A like is about a post of mine.
+  if (type === 'FOLLOW' || type === 'FOLLOW_REQUEST' || type === 'CHEER' || type === 'LIKE') {
+    const id = type === 'LIKE' ? me?.id : data?.userId
+    return id ? router.navigate({ pathname: '/people/[id]', params: { id } }) : router.navigate('/notifications')
+  }
   const roles = me?.gyms.filter((g) => g.gymId === data?.gymId && g.status === 'ACTIVE') ?? []
   // Plans and fees belong to the member role, also for someone who owns or trains at the same gym.
   const forMember = type !== 'BROADCAST'
@@ -71,7 +76,7 @@ export function openNotification(type: string | undefined, data: NotificationDat
   if (!target) return router.navigate('/notifications')
   useWorkspace.getState().select({ gymId: target.gymId, role: target.role })
   if (type === 'FEE_REMINDER' && target.role === 'MEMBER') return router.navigate('/my-fees')
-  if (type === 'NEW_PLAN' && target.role === 'MEMBER') return router.navigate('/member/plans')
+  if (type === 'NEW_PLAN' && target.role === 'MEMBER') return router.navigate('/plans')
   if (type === 'STREAK_REMINDER') return router.navigate('/streak')
   if (type === 'LIFT_REVIEWED' && data?.exercise) return router.navigate({ pathname: '/records/[exercise]', params: { exercise: data.exercise } })
   if (type === 'BROADCAST') return router.navigate('/notices')
@@ -97,6 +102,7 @@ export function usePush(ready: boolean) {
     const arrivals = Notifications.addNotificationReceivedListener(() => {
       void queryClient.invalidateQueries({ queryKey: ['me-notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['me'] })
+      void queryClient.invalidateQueries({ queryKey: ['people', 'requests'] })
     })
     return () => { registrar.reset(); tokens.remove(); taps.remove(); arrivals.remove() }
   }, [ready])

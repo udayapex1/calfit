@@ -1,15 +1,15 @@
 import { Redirect } from 'expo-router'
-import { CalendarCheck, Dumbbell, House, Megaphone, User } from 'lucide-react-native'
+import { Compass, House, ScanLine, Trophy, User } from 'lucide-react-native'
 
 import { RoleTabs, type TabItem } from '@/components/TabBar'
 import { useCurrent } from '@/state/current'
 
 const ITEMS: TabItem[] = [
   { name: 'index', label: 'Home', icon: House },
-  { name: 'plans', label: 'Plans', icon: Dumbbell },
-  { name: 'streak', label: 'Streak', icon: CalendarCheck },
-  { name: 'notices', label: 'Notices', icon: Megaphone },
-  { name: 'me', label: 'You', icon: User },
+  { name: 'explore', label: 'Explore', icon: Compass },
+  { name: 'check-in', label: 'Check in', icon: ScanLine, open: '/check-in' },
+  { name: 'leaderboard', label: 'Ranks', icon: Trophy },
+  { name: 'me', label: 'Profile', icon: User },
 ]
 
 export default function Layout() {

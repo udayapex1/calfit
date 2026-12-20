@@ -4,6 +4,26 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const SKIP = /^(GET \/$|GET \/health|POST \/auth\/logout-all|.*\/reminders\/|.*\/internal\/|.*member-imports\/template)/
 const TYPES = {
+  'GET /users/me/feed': 'Page<FeedPost>',
+  'GET /users/me/people/search': '{ items: Person[] }',
+  'GET /users/me/people/suggestions': '{ items: Person[] }',
+  'GET /users/me/follow-requests': '{ items: Person[] }',
+  'POST /users/me/follow-requests/{userId}': 'Person',
+  'GET /users/me/blocked': '{ items: PersonName[] }',
+  'GET /users/me/sharing': 'Sharing',
+  'PATCH /users/me/sharing': 'Sharing',
+  'GET /people/{userId}': 'PersonProfile',
+  'GET /people/{userId}/posts': 'Page<FeedPost>',
+  'GET /people/{userId}/followers': 'Page<Person>',
+  'GET /people/{userId}/following': 'Page<Person>',
+  'PUT /people/{userId}/follow': 'Person',
+  'DELETE /people/{userId}/follow': 'Person',
+  'DELETE /people/{userId}/follower': 'Person',
+  'POST /people/{userId}/cheer': '{ sent: boolean }',
+  'POST /people/{userId}/report': '{ received: boolean }',
+  'PUT /posts/{postId}/like': 'Liked',
+  'DELETE /posts/{postId}/like': 'Liked',
+  'POST /posts/{postId}/report': '{ received: boolean }',
   'POST /users/me/workouts': 'WorkoutSaved',
   'GET /users/me/exercises': '{ items: ExerciseOption[] }',
   'GET /users/me/workouts': 'Page<Workout>',
@@ -95,7 +115,7 @@ const names = [...new Set(Object.values(TYPES).join(' ').match(/\b[A-Z]\w+/g))]
 const lines = [`import type { ${names.join(', ')} } from '../src/api/types.ts'`]
 let samples = 0
 const missing = []
-for (const file of readdirSync('docs/api').filter((f) => /^(0[1-8]|11)/.test(f))) {
+for (const file of readdirSync('docs/api').filter((f) => /^(0[1-8]|1[12])/.test(f))) {
   for (const section of readFileSync(`docs/api/${file}`, 'utf8').split(/^## /m).slice(1)) {
     const route = /^((?:GET|POST|PUT|PATCH|DELETE) \S+):/.exec(section)?.[1]
     if (!route || SKIP.test(route)) continue

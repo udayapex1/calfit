@@ -21,6 +21,7 @@ export async function checkIn(gymId: string, body: CheckInInput): Promise<CheckI
 export function showStreak(streak: Streak) {
   queryClient.setQueryData(streakKey, streak)
   void queryClient.invalidateQueries({ queryKey: historyKey })
+  void queryClient.invalidateQueries({ queryKey: ['feed'] }) // the check-in or a badge may have been shared
 }
 
 /** Loads the next code when the server says so. The server clock decides, not the clock of this phone. */

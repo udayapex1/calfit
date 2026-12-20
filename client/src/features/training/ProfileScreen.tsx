@@ -1,9 +1,10 @@
 import { router } from 'expo-router'
-import { CalendarCheck, Dumbbell, History, Plus, Settings, Trophy } from 'lucide-react-native'
-import { View } from 'react-native'
+import { Activity, CalendarCheck, Dumbbell, History, Plus, Settings, Trophy, Wallet } from 'lucide-react-native'
+import { Pressable, View } from 'react-native'
 
 import { useMe } from '@/api/auth'
 import { useStreak } from '@/api/check-ins'
+import { usePerson } from '@/api/social'
 import { useFitness } from '@/api/workouts'
 import { BarChart } from '@/components/BarChart'
 import { Screen } from '@/components/Screen'
@@ -24,10 +25,11 @@ export function ProfileScreen({ back }: { back?: boolean }) {
   const current = useCurrent()
   const streak = useStreak()
   const fitness = useFitness()
+  const person = usePerson(me?.id ?? '').data
   if (!me) return null
   return (
     <Screen
-      back={back} title={back ? 'Your training' : 'You'}
+      back={back} title={back ? 'Your training' : 'Profile'}
       right={back ? undefined : <IconButton icon={Settings} label="Account and settings" onPress={() => router.push('/account')} />}
       refreshing={fitness.isRefetching} onRefresh={() => { void fitness.refetch(); void streak.refetch() }}
     >
@@ -40,6 +42,13 @@ export function ProfileScreen({ back }: { back?: boolean }) {
           </View>
         </View>
         {!!me.bio && <Text>{me.bio}</Text>}
+        <View style={{ flexDirection: 'row', gap: 24 }}>
+          {(['followers', 'following'] as const).map((side) => (
+            <Pressable key={side} accessibilityRole="link" hitSlop={8} onPress={() => router.push({ pathname: '/people/connections', params: { id: me.id, side } })} style={({ pressed }) => [{ flexDirection: 'row', gap: 5, minHeight: 28, alignItems: 'center' }, pressed && { opacity: 0.6 }]}>
+              <Text v="strong" num>{(side === 'followers' ? person?.followersCount : person?.followingCount) ?? '–'}</Text><Text c={color.inkSoft}>{side}</Text>
+            </Pressable>
+          ))}
+        </View>
       </Card>
       <Split>
         <Stat narrow tone="sun" value={streak.data ? String(streak.data.currentStreak) : '–'} label="Day streak" onPress={() => router.push('/streak')} />
@@ -76,10 +85,12 @@ export function ProfileScreen({ back }: { back?: boolean }) {
         </>}
       </Loaded>
       <Section title="More">
-        {current && <Row left={<RowIcon icon={Trophy} />} title="Leaderboard" sub={`Best lifts at ${current.gymName}`} onPress={() => router.push('/leaderboard')} />}
+        {back && current && <Row left={<RowIcon icon={Trophy} />} title="Leaderboard" sub={`Best lifts at ${current.gymName}`} onPress={() => router.push('/leaderboard')} />}
         <Row left={<RowIcon icon={History} />} title="Workout history" onPress={() => router.push('/workouts')} />
         <Row left={<RowIcon icon={CalendarCheck} />} title="Attendance and badges" onPress={() => router.push('/streak')} />
-        {!back && <Row left={<RowIcon icon={Settings} />} title="Account and settings" sub="Profile, gyms, fees, notifications and sign out" onPress={() => router.push('/account')} />}
+        <Row left={<RowIcon icon={Activity} />} title="Your activity" sub="What you shared with others" onPress={() => router.push({ pathname: '/people/[id]', params: { id: me.id } })} />
+        {!back && current?.role === 'MEMBER' && <Row left={<RowIcon icon={Wallet} />} title="Your fees" sub="What you owe and every receipt" onPress={() => router.push('/my-fees')} />}
+        {!back && <Row left={<RowIcon icon={Settings} />} title="Account and settings" sub="Profile, gyms, sharing, notifications and sign out" onPress={() => router.push('/account')} />}
       </Section>
     </Screen>
   )

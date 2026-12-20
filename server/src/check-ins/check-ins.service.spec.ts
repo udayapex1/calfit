@@ -30,9 +30,10 @@ function setup() {
     gymId: gym.id, userId: member.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date('2026-10-01T00:00:00.000Z'),
   });
 
+  const posted = vi.fn(async () => undefined);
   const access = new GymAccessService(db.prisma as never);
   const streaks = new StreakService(db.prisma as never, new StreakConfigService(db.prisma as never));
-  const service = new CheckInsService(db.prisma as never, access, streaks);
+  const service = new CheckInsService(db.prisma as never, access, streaks, { checkIn: posted } as never);
 
   const token = (g: Row = gym, ms = Date.now()) => signQrToken(g.qrSecret, g.id, qrWindow(ms));
   const body = (over: Row = {}) => ({ token: token(), ...GYM_POINT, accuracyM: 10, ...over }) as never;

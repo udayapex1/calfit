@@ -53,6 +53,9 @@ Answers 404 unless `ADMIN_API_KEY` is configured. Send the key in the `x-admin-a
 | GET | `/internal/admin/gyms/:gymId/audit-log` | Gym audit log, newest first (`limit`, `cursor`) |
 | PATCH | `/internal/admin/gyms/:gymId/status` | Suspend or reactivate (`status`: `ACTIVE` or `SUSPENDED`, and `reason`) |
 | PATCH | `/internal/admin/gyms/:gymId/subscription` | Set `status` (`TRIAL`, `ACTIVE`, `READ_ONLY`) and/or `trialEndsAt` |
+| GET | `/internal/admin/reports` | What people reported in the app (`status`, `limit`, `cursor`) |
+| PATCH | `/internal/admin/reports/:reportId` | Answer a report (`action`: `DISMISS`, `REMOVE_POST` or `SUSPEND_USER`) |
+| PATCH | `/internal/admin/users/:userId/status` | Suspend or reactivate a person (`status`, `reason`) |
 
 ## Gyms and membership
 
@@ -148,6 +151,34 @@ Answers 404 unless `ADMIN_API_KEY` is configured. Send the key in the `x-admin-a
 | GET | `/gyms/:gymId/leaderboard` | Best lifts of one exercise in a gym |
 | GET | `/gyms/:gymId/lift-requests` | Lifts waiting for a trainer or the owner |
 | POST | `/gyms/:gymId/lift-requests/:liftId/review` | Verify or decline a lift |
+
+## Friends and activity feed
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/users/me/feed` | Activity feed |
+| GET | `/users/me/people/search` | Find people |
+| GET | `/users/me/people/suggestions` | People at my gyms |
+| GET | `/users/me/follow-requests` | Follow requests |
+| POST | `/users/me/follow-requests/:userId` | Answer a follow request |
+| GET | `/users/me/blocked` | People I blocked |
+| GET | `/users/me/sharing` | What I share |
+| PATCH | `/users/me/sharing` | Change what I share |
+| GET | `/people/:userId` | A profile |
+| GET | `/people/:userId/posts` | Activity of one person |
+| GET | `/people/:userId/followers` | Followers |
+| GET | `/people/:userId/following` | Following |
+| PUT | `/people/:userId/follow` | Follow |
+| DELETE | `/people/:userId/follow` | Stop following |
+| DELETE | `/people/:userId/follower` | Remove a follower |
+| POST | `/people/:userId/cheer` | Cheer a friend |
+| PUT | `/people/:userId/block` | Block |
+| DELETE | `/people/:userId/block` | Unblock |
+| POST | `/people/:userId/report` | Report a person |
+| PUT | `/posts/:postId/like` | Like a post |
+| DELETE | `/posts/:postId/like` | Take a like back |
+| DELETE | `/posts/:postId` | Delete my post |
+| POST | `/posts/:postId/report` | Report a post |
 
 ## Dashboard, broadcasts, and imports
 

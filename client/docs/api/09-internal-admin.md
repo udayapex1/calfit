@@ -561,3 +561,31 @@ Exact bodies, one per line, in the order of the table:
 {"statusCode": 404, "error": "Not Found", "code": "NOT_FOUND", "message": "Not Found", "path": "/api/v1/internal/admin/gyms/6f0c2a7e-3b1d-4f5a-9c8e-2d7b1a4e5f60/subscription", "timestamp": "2026-12-13T16:17:36.896Z", "requestId": "0818180a-4734-41d7-9ea6-4007ac1c0247"}
 {"statusCode": 404, "error": "Not Found", "code": "SUBSCRIPTION_NOT_FOUND", "message": "Gym subscription not found.", "path": "/api/v1/internal/admin/gyms/00000000-0000-4000-8000-000000000000/subscription", "timestamp": "2026-12-13T16:17:45.599Z", "requestId": "bf6e41d7-b1ab-4e50-a43a-d207105d0057"}
 ```
+
+## GET /internal/admin/reports: Reports from the app
+
+What people reported, oldest first. Query: `status` (`OPEN` by default, `REVIEWING`, `ACTIONED`, `DISMISSED`), `limit` (1-100, default 50), `cursor`. Each item has the `reason`, `details`, the `reporter`, and the `target`: the person, or the post with its author. Phone numbers are not included.
+
+## PATCH /internal/admin/reports/{reportId}: Answer a report
+
+Closes every open report about the same thing and writes an audit log entry.
+
+| `action` | What happens |
+|---|---|
+| `DISMISS` | Nothing changes for the person |
+| `REMOVE_POST` | The post leaves every feed |
+| `SUSPEND_USER` | The person (for a post: its author) can no longer use the app. A reported post is removed too |
+
+`note` is optional, 3 to 200 characters. Errors: `REPORT_NOT_FOUND` (404), `REPORT_ALREADY_RESOLVED` and `REPORT_IS_NOT_ABOUT_A_POST` (409).
+
+```json
+{ "action": "SUSPEND_USER", "note": "Repeated harassment" }
+```
+
+## PATCH /internal/admin/users/{userId}/status: Suspend or reactivate a person
+
+Nothing is deleted, so a suspension can be taken back. `reason` is required. Errors: `USER_NOT_FOUND` (404).
+
+```json
+{ "status": "ACTIVE", "reason": "Suspended by mistake" }
+```

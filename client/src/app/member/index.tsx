@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Check, IndianRupee, Pin, ScanLine, Share2 } from 'lucide-react-native'
+import { Check, ClipboardList, IndianRupee, Megaphone, Pin, ScanLine, Share2 } from 'lucide-react-native'
 import { View } from 'react-native'
 
 import { useStreak } from '@/api/check-ins'
@@ -8,21 +8,21 @@ import { useBroadcasts } from '@/api/notices'
 import { queryClient } from '@/api/query'
 import { useMyPlans } from '@/api/training'
 import { Prop } from '@/components/Brand'
-import { Screen } from '@/components/Screen'
+import { ListScreen } from '@/components/Screen'
 import { Loaded } from '@/components/States'
 import { Text } from '@/components/Text'
-import { Button, Card, Row, RowIcon, Section } from '@/components/ui'
+import { Button, Card, Row, RowIcon, Section, Tag } from '@/components/ui'
 import { AccessBanner } from '@/features/gym/Access'
 import { GymHeader } from '@/features/gym/GymHeader'
 import { PushCard } from '@/features/member/PushCard'
 import { Week } from '@/features/member/Week'
+import { useFeedScreen } from '@/features/social/useFeedScreen'
 import { LogCard } from '@/features/training/LogCard'
-import { PlanCard } from '@/features/training/PlanCard'
 import { formatDay } from '@/lib/dates'
 import { rupees } from '@/lib/format'
 import { streakLine } from '@/lib/streak'
 import { useAccess, useGymId } from '@/state/current'
-import { color } from '@/theme'
+import { color, space } from '@/theme'
 
 export default function MemberHome() {
   const gymId = useGymId()
@@ -33,8 +33,10 @@ export default function MemberHome() {
   const fees = useMyFees(gymId)
   const owed = fees.data?.filter((f) => f.balance > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
   const reload = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['gym', gymId] }), ...['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications'].map((k) => queryClient.invalidateQueries({ queryKey: [k] }))])
-  return (
-    <Screen refreshing={streak.isRefetching} onRefresh={() => void reload()}>
+  const fresh = plans.items.some((p) => !p.viewedAt)
+  const { chips, props } = useFeedScreen('/member/explore')
+  const top = (
+    <View style={{ gap: space.xl }}>
       <GymHeader />
       <AccessBanner />
       <Loaded query={streak} rows={1} height={230}>
@@ -57,12 +59,13 @@ export default function MemberHome() {
       <LogCard />
       <PushCard />
       {owed && <Row tone={owed.status === 'OVERDUE' ? 'danger' : 'lemon'} left={<RowIcon icon={IndianRupee} tone="white" />} title={`${rupees(owed.balance)} ${owed.status === 'OVERDUE' ? 'overdue' : 'to pay'}`} sub={`${owed.plan?.name ?? 'Fee'}, due ${formatDay(owed.dueDate)}. Pay at the front desk.`} onPress={() => router.push('/my-fees')} />}
-      {pinned.items.length > 0 && (
-        <Section title="Pinned" action={{ label: 'All notices', onPress: () => router.navigate('/member/notices') }}>
-          {pinned.items.map((b) => <Card key={b.broadcastId} style={{ gap: 4 }}><View style={{ flexDirection: 'row', gap: 8 }}><Pin size={17} color={color.ink} /><Text v="strong" style={{ flex: 1 }}>{b.title}</Text></View><Text v="small" c={color.mute} numberOfLines={3}>{b.body}</Text></Card>)}
-        </Section>
-      )}
-      {plans.items.length > 0 && <Section title="Your plans">{plans.items.map((p) => <PlanCard key={p.assignmentId} plan={p} />)}</Section>}
-    </Screen>
+      <Section>
+        <Row left={<RowIcon icon={ClipboardList} tone={fresh ? 'lemon' : 'app'} />} title="Your plans" sub={plans.items.length ? plans.items.map((p) => p.title).join(', ') : 'Workout and diet plans from your trainer'} right={fresh ? <Tag label="New" tone="ink" /> : undefined} onPress={() => router.push('/plans')} />
+        <Row left={<RowIcon icon={pinned.items.length ? Pin : Megaphone} tone={pinned.items.length ? 'lemon' : 'app'} />} title={pinned.items[0]?.title ?? 'Notices'} sub={pinned.items[0] ? (pinned.items.length > 1 ? `Pinned, and ${pinned.items.length - 1} more` : 'Pinned by your gym') : 'News from your gym'} onPress={() => router.push('/notices')} />
+      </Section>
+      <Text v="heading">Activity</Text>
+      {chips}
+    </View>
   )
+  return <ListScreen top={top} {...props} list={{ ...props.list, refetch: (o) => { void reload(); return props.list.refetch(o) } }} />
 }

@@ -7,6 +7,7 @@ import { issuesToException } from '../common/validation/validation-pipe.js';
 import { GymAccessService } from '../gyms/gym-access.service.js';
 import { gymSuspended, profileNotCompleted } from '../gyms/gym-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PostWriterService } from '../social/post-writer.service.js';
 import {
   alreadyCheckedInToday,
   checkInAlreadyVoided,
@@ -87,6 +88,7 @@ export class CheckInsService {
     private readonly prisma: PrismaService,
     private readonly access: GymAccessService,
     private readonly streaks: StreakService,
+    private readonly posts: PostWriterService,
   ) {}
 
   // The token for the gym screen. Owner only; works in read-only gyms, not in suspended ones. Never the secret.
@@ -123,7 +125,8 @@ export class CheckInsService {
     const result = await this.locked(userId, (tx, now) =>
       this.streaks.recordCheckIn(tx, { userId, gymId, source: 'QR', distanceM, markedById: null }, now, config),
     );
-    return { checkIn: toView(result.checkIn), streak: await this.streaks.myStreak(userId), newBadges: result.newBadges };
+    const [streak] = await Promise.all([this.streaks.myStreak(userId), this.share(userId, result)]);
+    return { checkIn: toView(result.checkIn), streak, newBadges: result.newBadges };
   }
 
   // The owner marks a member present for today (IST). Not for invited, pending or removed people.
@@ -165,11 +168,12 @@ export class CheckInsService {
       });
       return recorded;
     });
-    return {
-      checkIn: toView(result.checkIn),
-      streak: await this.streaks.myStreak(memberUserId),
-      newBadges: result.newBadges,
-    };
+    const [streak] = await Promise.all([this.streaks.myStreak(memberUserId), this.share(memberUserId, result)]);
+    return { checkIn: toView(result.checkIn), streak, newBadges: result.newBadges };
+  }
+
+  private share(userId: string, result: { checkIn: CheckInRecord; newBadges: BadgeView[] }): Promise<void> {
+    return this.posts.checkIn(userId, result.checkIn, result.newBadges.map((b) => b.code));
   }
 
   // The owner voids a check-in of today or the previous 7 days, with a reason. The streak is recalculated.
@@ -200,6 +204,7 @@ export class CheckInsService {
         data: { voidedAt: now, voidReason: reason, voidedById: ownerId },
       });
       if (updated.count !== 1) throw checkInAlreadyVoided();
+      await tx.post.deleteMany({ where: { checkInId: row.id } });
       await this.streaks.recalculateAfterVoid(tx, row.userId, day, today, config);
       await tx.auditLog.create({
         data: {

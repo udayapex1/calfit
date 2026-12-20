@@ -11,7 +11,7 @@ export default function Plans() {
   const list = useMyPlans(status)
   return (
     <ListScreen
-      title="Your plans" gap={12} list={list} keyOf={(p) => p.assignmentId} row={(p) => <PlanCard plan={p} />}
+      back title="Your plans" gap={12} list={list} keyOf={(p) => p.assignmentId} row={(p) => <PlanCard plan={p} />}
       top={<Chips label="Show" value={status} onChange={setStatus} options={[{ value: 'ACTIVE', label: 'Current' }, { value: 'ARCHIVED', label: 'Past' }]} />}
       empty={status === 'ACTIVE' ? { icon: ClipboardList, title: 'No plan yet', text: 'When your trainer sends a workout or diet plan, it shows up here.' } : { icon: ClipboardList, title: 'No past plans', text: 'Plans move here when a newer one replaces them.' }}
     />
