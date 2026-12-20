@@ -14,6 +14,6 @@ export function SignOutButton({ everywhere = false }: { everywhere?: boolean }) 
   const label = everywhere ? 'Sign out of all devices' : 'Sign out'
   return <>
     <Button label={label} variant="light" icon={everywhere ? undefined : LogOut} onPress={() => setOpen(true)} />
-    <Confirm open={open} onClose={() => setOpen(false)} title={`${label}?`} text={everywhere ? 'Every phone signed in to your account, including this one, has to sign in again.' : 'You can sign in again with a code to your number.'} action={label} busy={out.isPending} onConfirm={() => out.mutate()} />
+    <Confirm open={open} onClose={() => setOpen(false)} title={`${label}?`} text={everywhere ? 'Every phone signed in to your account, including this one, has to sign in again.' : 'You can sign in again with Google.'} action={label} busy={out.isPending} onConfirm={() => out.mutate()} />
   </>
 }

@@ -71,11 +71,9 @@ interface ListProps<T> extends HeaderProps {
   top?: ReactNode
   footer?: ReactNode
   gap?: number
-  /** On trial, Android only: the end of the list bounces as on iOS. */
-  bounce?: boolean
 }
 /** A screen with one cursor-paged list: loading, empty, error, pull to refresh and the next page. */
-export function ListScreen<T>({ list, keyOf, row, empty, top: topContent, footer, gap = space.s, bounce, ...header }: ListProps<T>) {
+export function ListScreen<T>({ list, keyOf, row, empty, top: topContent, footer, gap = space.s, ...header }: ListProps<T>) {
   const { top, bottom } = useSafeAreaInsets()
   const end = useBottomSpace()
   const render: ListRenderItem<T> = ({ item, index }) => row(item, index)
@@ -94,7 +92,7 @@ export function ListScreen<T>({ list, keyOf, row, empty, top: topContent, footer
   }
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.fill, { backgroundColor: color.app }]}>
-      {bounce && Platform.OS === 'android' ? <BounceList {...props} refresh={refresh} /> : <FlatList {...props} refreshControl={<RefreshControl {...refresh} />} />}
+      {Platform.OS === 'android' ? <BounceList {...props} refresh={refresh} /> : <FlatList {...props} refreshControl={<RefreshControl {...refresh} />} />}
       {footer && <View style={[s.footer, { paddingBottom: bottom + space.m }]}><View style={s.footerInner}>{footer}</View></View>}
     </KeyboardAvoidingView>
   )

@@ -64,6 +64,12 @@ export async function signOut(everywhere: boolean, stopPush: () => Promise<void>
   await clearLocalSession()
 }
 
+/** Permanent. The server asks for `closeGyms` when the person is the only owner of a gym. */
+export async function deleteAccount(closeGyms: boolean) {
+  await request('/users/me', { method: 'DELETE', body: { confirm: 'DELETE', closeGyms }, timeoutMs: 40_000 })
+  await clearLocalSession()
+}
+
 export const usernameAvailable = (username: string, signal?: AbortSignal) =>
   request<{ username: string; available: boolean }>('/users/username-available', { query: { username }, signal })
 

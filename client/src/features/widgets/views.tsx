@@ -2,7 +2,7 @@ import { FlexWidget, OverlapWidget, SvgWidget, TextWidget, type ColorProp, type 
 
 import { weekday } from '@/lib/dates'
 import type { DayState } from '@/lib/streak'
-import type { WidgetView } from '@/lib/widget'
+import type { GymView, WidgetView } from '@/lib/widget'
 import { color, font } from '@/theme'
 
 // Android draws these as pictures: no hooks, no animation, and only the parts this library offers.
@@ -98,5 +98,27 @@ export function BadgeWidget({ view, size }: Props) {
   )
 }
 
-/** Names as in app.config.ts. */
-export const VIEWS = { Streak: StreakWidget, CheckIn: CheckInWidget, Badge: BadgeWidget } as const
+/** 4 x 2, for owners: check-ins today and the last 7 days. Opens the app, which starts on the gym in use. */
+export function GymTodayWidget({ view, size }: { view: GymView; size: Size }) {
+  const k = scale(size, 320, 160)
+  const most = Math.max(1, ...view.days.map((d) => d.count ?? 0))
+  const full = 84 * k
+  return (
+    <FlexWidget clickAction="OPEN_APP" accessibilityLabel={`CALFIT. ${view.title}. ${view.count ?? 'Unknown'} ${view.line} ${view.note}`} style={{ width: 'match_parent', height: 'match_parent', backgroundColor: color.white, borderRadius: 28, paddingHorizontal: 18 * k, paddingVertical: 14 * k, flexDirection: 'row', alignItems: 'center' }}>
+      <FlexWidget style={{ flex: 1, width: 0, marginRight: 10 * k }}>
+        <TextWidget text={view.title} allowFontScaling={false} maxLines={1} truncate="END" style={{ fontSize: 14 * k, fontFamily: font.bold, color: color.ink }} />
+        <TextWidget text={String(view.count ?? '?')} allowFontScaling={false} maxLines={1} style={{ fontSize: 54 * k, fontFamily: font.extra, color: color.ink }} />
+        <TextWidget text={view.line} allowFontScaling={false} maxLines={1} truncate="END" style={{ fontSize: 13 * k, fontFamily: font.medium, color: SOFT }} />
+        <TextWidget text={view.note} allowFontScaling={false} maxLines={1} truncate="END" style={{ fontSize: 12 * k, fontFamily: font.medium, color: SOFT }} />
+      </FlexWidget>
+      <FlexWidget style={{ height: full + 22 * k, flexDirection: 'row', alignItems: 'flex-end' }}>
+        {view.days.map(({ date, count }, i) => (
+          <FlexWidget key={date} style={{ alignItems: 'center', marginLeft: 6 * k }}>
+            <FlexWidget style={{ width: 17 * k, height: count === null ? 4 * k : Math.max(4 * k, (full * count) / most), borderRadius: Math.min(6 * k, 6), backgroundColor: count === null ? '#E9E4F8' : i === 6 ? color.ink : '#CDBDFC' }} />
+            <TextWidget text={weekday(date).slice(0, 1)} allowFontScaling={false} style={{ fontSize: 11.5 * k, fontFamily: font.bold, color: color.ink, marginTop: 4 * k }} />
+          </FlexWidget>
+        ))}
+      </FlexWidget>
+    </FlexWidget>
+  )
+}

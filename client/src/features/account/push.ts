@@ -67,6 +67,7 @@ export function openNotification(type: string | undefined, data: NotificationDat
   useWorkspace.getState().select({ gymId: target.gymId, role: target.role })
   if (type === 'FEE_REMINDER' && target.role === 'MEMBER') return router.navigate('/my-fees')
   if (type === 'NEW_PLAN' && target.role === 'MEMBER') return router.navigate('/member/plans')
+  if (type === 'STREAK_REMINDER') return router.navigate('/streak')
   if (type === 'BROADCAST') return router.navigate('/notices')
   router.navigate(HOME[target.role])
 }

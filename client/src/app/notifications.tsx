@@ -1,4 +1,4 @@
-import { Bell, ClipboardList, IndianRupee, Megaphone, PartyPopper, type LucideIcon } from 'lucide-react-native'
+import { Bell, ClipboardList, Flame, IndianRupee, Megaphone, PartyPopper, type LucideIcon } from 'lucide-react-native'
 import { View } from 'react-native'
 
 import { useMarkRead, useNotifications } from '@/api/notices'
@@ -10,7 +10,7 @@ import { openNotification } from '@/features/account/push'
 import { ago } from '@/lib/dates'
 import { color } from '@/theme'
 
-const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee }
+const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame }
 
 export default function Notifications() {
   const list = useNotifications()
@@ -19,7 +19,7 @@ export default function Notifications() {
   return (
     <ListScreen
       back title="Notifications" list={list} keyOf={(n) => n.id}
-      empty={{ icon: Bell, title: 'You are all caught up', text: 'Notices, new plans and fee reminders show up here.' }}
+      empty={{ icon: Bell, title: 'You are all caught up', text: 'Notices, new plans and reminders show up here.' }}
       row={(n) => (
         <Card tone={n.readAt ? 'white' : 'lav'} label={`${n.readAt ? '' : 'Unread. '}${n.title}. ${n.body ?? ''}`} onPress={() => open(n)} style={{ flexDirection: 'row', gap: 12, padding: 14 }}>
           <RowIcon icon={ICON[n.type] ?? Bell} tone={n.readAt ? 'app' : 'white'} />

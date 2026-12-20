@@ -164,6 +164,7 @@ enum NotificationType {
   JOIN_APPROVED
   TRAINER_INVITE
   TRIAL_ENDING
+  STREAK_REMINDER
 }
 
 enum WhatsAppMessageType {

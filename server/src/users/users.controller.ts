@@ -1,11 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types.js';
 import { ClientInfo } from '../auth/client-info.decorator.js';
 import type { ClientDetails } from '../auth/client-info.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { issuesToException } from '../common/validation/validation-pipe.js';
+import { AccountDeletionService } from './account-deletion.service.js';
 import {
+  deleteAccountSchema,
   guardianSchema,
   guardianVerifySchema,
   setupProfileSchema,
@@ -13,6 +15,7 @@ import {
   usernameSchema,
 } from './users.schemas.js';
 import type {
+  DeleteAccountDto,
   GuardianDto,
   GuardianVerifyDto,
   SetupProfileDto,
@@ -26,7 +29,10 @@ import { UsersService } from './users.service.js';
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly deletion: AccountDeletionService,
+  ) {}
 
   @Get('username-available')
   @ApiOperation({
@@ -192,5 +198,34 @@ export class UsersController {
     @ClientInfo() client: ClientDetails,
   ) {
     return this.users.verifyGuardianConsent(user.id, body, client.ip);
+  }
+
+  @Delete('me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Delete the account',
+    description:
+      'Permanent. Signs out every device and removes the personal data. Fee, payment and attendance records stay with ' +
+      'the gym, without the name or number. A gym whose only owner leaves is closed, which needs closeGyms: true. ' +
+      'Signing in with the same Google account afterwards creates a new, empty account.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['confirm'],
+      properties: {
+        confirm: { type: 'string', enum: ['DELETE'] },
+        closeGyms: { type: 'boolean', default: false },
+      },
+    },
+  })
+  @ApiResponse({ status: 204, description: 'The account is deleted.' })
+  @ApiResponse({ status: 400, description: 'VALIDATION_FAILED' })
+  @ApiResponse({ status: 409, description: 'GYMS_WILL_CLOSE: ask, then send closeGyms: true' })
+  async deleteAccount(
+    @Body({ schema: deleteAccountSchema }) body: DeleteAccountDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.deletion.deleteAccount(user.id, body.closeGyms);
   }
 }

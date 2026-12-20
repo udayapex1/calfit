@@ -69,3 +69,10 @@ export type GuardianDto = z.infer<typeof guardianSchema>;
 
 export const guardianVerifySchema = z.object({ code: otpCodeSchema });
 export type GuardianVerifyDto = z.infer<typeof guardianVerifySchema>;
+
+// Typed on purpose: a stray or repeated request can never delete an account.
+export const deleteAccountSchema = z.strictObject({
+  confirm: z.literal('DELETE'),
+  closeGyms: z.boolean().default(false), // the person agreed that gyms with no other owner close
+});
+export type DeleteAccountDto = z.infer<typeof deleteAccountSchema>;

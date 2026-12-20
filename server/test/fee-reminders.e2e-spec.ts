@@ -1346,7 +1346,7 @@ describe('in-app and push reminders, which never depend on WhatsApp', () => {
     expect(of(due)).toEqual([expect.objectContaining({ title: 'Fee due today', data: { gymId, feeId: dueFee.id } })]);
     expect(of(late)).toEqual([expect.objectContaining({ title: 'Fee overdue', data: { gymId, feeId: lateFee.id } })]);
     expect(of(paid)).toEqual([]);
-    expect(JSON.stringify(rows)).not.toContain('500'); // no amounts on a lock screen
+    expect(rows.map((r) => `${r.title} ${r.body}`).join(' ')).not.toContain('500'); // (ids can contain it) no amounts on a lock screen
     expect(await prisma.whatsAppMessageLog.count({ where: { gymId } })).toBe(0);
 
     // A gym whose trial has ended sends nothing, even before the lifecycle job has stored READ_ONLY.

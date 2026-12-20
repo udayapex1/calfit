@@ -58,6 +58,7 @@ const config: ExpoConfig = {
         widgets: [
           widget('Streak', 'Streak', 'Your streak and the last 7 days', 4, 'streak'),
           widget('CheckIn', 'Check in', 'Open the scanner with one tap', 2, 'check-in'),
+          widget('GymToday', 'Gym today', 'For owners: check-ins today and this week', 4, 'gym-today'),
           widget('Badge', 'Next badge', 'How close your next badge is', 2, 'badge'),
         ],
       },

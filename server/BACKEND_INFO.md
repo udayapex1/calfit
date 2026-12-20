@@ -55,6 +55,7 @@ The default port is `3000`. Configuration is validated at startup; the process w
 | `OTP_MAX_SENDS_PER_IP_PER_HOUR` | OTP request limit per IP | `20` |
 | `WHATSAPP_PROVIDER` | WhatsApp delivery mode | `disabled`; `console` is development/test only |
 | `FEE_REMINDERS_JOB_ENABLED` | Enables the scheduled WhatsApp and in-app/push reminder jobs | `false` |
+| `STREAK_REMINDERS_JOB_ENABLED` | Enables the evening "your streak ends today" notification, 18:00-20:45 IST | `false` |
 
 See `.env.example` and `src/config/env.schema.ts` for the authoritative configuration and limits.
 

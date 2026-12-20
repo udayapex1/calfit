@@ -32,6 +32,7 @@ Versioned REST API for the CALFIT gym management app. Default local base URL: `h
 | PATCH | `/users/me/profile` | Update own profile fields |
 | POST | `/users/me/guardian` | Add guardian details |
 | POST | `/users/me/guardian/verify` | Verify guardian consent |
+| DELETE | `/users/me` | Delete the account for good (`confirm: "DELETE"`, `closeGyms`) |
 | GET | `/users/me/plans` | List own plans across gyms |
 | GET | `/users/me/plans/:assignmentId` | Get a plan in full |
 | GET | `/users/me/streak` | Own check-in streak |

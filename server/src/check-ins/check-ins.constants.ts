@@ -23,3 +23,16 @@ export const STREAK_TX_ATTEMPTS = 3;
 
 export const PAGE_DEFAULT_LIMIT = 50;
 export const PAGE_MAX_LIMIT = 100;
+
+// ---------------------------------------------------------------- the "streak ends today" reminder
+
+// One tick every 15 minutes from 18:00 to 20:45 IST: late enough that most people have been, early enough to go.
+// The first tick reaches everyone; later ones only matter when the server was down or asleep at 18:00.
+export const STREAK_REMINDERS_CRON = '0 */15 18-20 * * *';
+export const STREAK_REMINDER_FIRST_IST_HOUR = 18;
+export const STREAK_REMINDER_LAST_IST_HOUR = 20;
+export const STREAK_REMINDER_MIN_DAYS = 3; // a streak worth a message
+export const STREAK_REMINDER_MAX_DAYS_BACK = 60;
+export const STREAK_REMINDER_BATCH = 200;
+export const STREAK_REMINDER_LEASE_NAME = 'streak_reminder';
+export const STREAK_REMINDER_LEASE_TTL_MS = 5 * 60_000; // renewed after each batch

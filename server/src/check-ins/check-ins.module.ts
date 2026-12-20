@@ -3,6 +3,7 @@ import { GymsModule } from '../gyms/gyms.module.js';
 import { CheckInsController } from './check-ins.controller.js';
 import { CheckInsService } from './check-ins.service.js';
 import { MyStreakController } from './my-streak.controller.js';
+import { StreakReminderService } from './streak-reminder.service.js';
 import { StreakConfigService } from './streak-config.js';
 import { StreakService } from './streak.service.js';
 
@@ -10,6 +11,6 @@ import { StreakService } from './streak.service.js';
 @Module({
   imports: [GymsModule],
   controllers: [CheckInsController, MyStreakController],
-  providers: [StreakConfigService, StreakService, CheckInsService],
+  providers: [StreakConfigService, StreakService, CheckInsService, StreakReminderService],
 })
 export class CheckInsModule {}

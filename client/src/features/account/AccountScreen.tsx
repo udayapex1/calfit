@@ -16,6 +16,7 @@ import { ROLE_NAME, useCurrent } from '@/state/current'
 import { toast, toastError } from '@/state/toast'
 import { color } from '@/theme'
 
+import { DeleteAccountButton } from './DeleteAccount'
 import { pushState, startPush, type PushState } from './push'
 import { SignOutButton } from './SignOutButton'
 
@@ -63,7 +64,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
           <Row left={<RowIcon icon={MessageCircle} />} title="WhatsApp fee reminders" sub="Allow or stop them for this gym" onPress={() => setConsent(true)} />
         </Section>
       )}
-      <View style={{ gap: 8 }}><SignOutButton /><SignOutButton everywhere /></View>
+      <View style={{ gap: 8 }}><SignOutButton /><SignOutButton everywhere /><DeleteAccountButton me={me} /></View>
       {/* The API saves this answer but does not send it back to members, so the sheet asks instead of showing a switch. */}
       <Sheet open={consent} onClose={() => setConsent(false)} title="WhatsApp fee reminders">
         <Text c={color.mute}>May {current?.gymName} send you fee reminders on WhatsApp? People added by the gym start without them.</Text>

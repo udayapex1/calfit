@@ -1261,3 +1261,11 @@ Exact bodies, one per line, in the order of the table:
 {"statusCode": 409, "error": "Conflict", "code": "GUARDIAN_ALREADY_VERIFIED", "message": "Guardian consent is already recorded.", "path": "/api/v1/users/me/guardian/verify", "timestamp": "2026-12-13T16:17:37.842Z", "requestId": "014ac54c-c86c-4bb1-b5df-a19608a0006a"}
 {"statusCode": 429, "error": "Too Many Requests", "code": "OTP_ATTEMPTS_EXCEEDED", "message": "Too many incorrect attempts. Please request a new code.", "path": "/api/v1/users/me/guardian/verify", "timestamp": "2026-12-13T16:17:37.736Z", "requestId": "1d0f8c24-dfa3-4355-906f-21638d797295"}
 ```
+
+
+## DELETE /users/me: Delete the account
+
+- **What it does:** Deletes the signed-in person for good and signs out every device. Fee, payment and attendance records stay with the gym under the name "Deleted account". Signing in with the same Google account later creates a new, empty account.
+- **Body:** `{ "confirm": "DELETE", "closeGyms": false }`. Unknown fields are refused.
+- **Success:** 204, no body. Every token stops working at once.
+- **Errors:** 400 `VALIDATION_FAILED`; 409 `GYMS_WILL_CLOSE` when the person is the only owner of a gym (the message names it). Ask, then send `closeGyms: true`: the gym becomes suspended.

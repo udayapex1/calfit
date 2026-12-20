@@ -43,6 +43,9 @@ services:
         value: disabled
       - key: FEE_REMINDERS_JOB_ENABLED
         value: "false"
+      # Evening "your streak ends today" notification. Needs a server that is awake 18:00-20:45 IST.
+      - key: STREAK_REMINDERS_JOB_ENABLED
+        value: "false"
       # Optional: push notifications and the internal admin routes.
       - key: EXPO_ACCESS_TOKEN
         sync: false

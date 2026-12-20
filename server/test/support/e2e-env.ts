@@ -32,6 +32,7 @@ export function configureE2eEnvironment(): string {
     // and the scheduled reminder job never starts during tests.
     WHATSAPP_PROVIDER: 'console',
     FEE_REMINDERS_JOB_ENABLED: 'false',
+    STREAK_REMINDERS_JOB_ENABLED: 'false',
     // Blank means unset: e2e runs never push to real devices, even if the developer's .env has a token.
     EXPO_ACCESS_TOKEN: '',
     ADMIN_API_KEY: E2E_ADMIN_API_KEY,

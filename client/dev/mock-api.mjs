@@ -2068,6 +2068,16 @@ on("PATCH", "/users/me/notifications/:id/read", ({ p, me }) => {
   if (n) n.readAt = iso();
   return { updated: !!n };
 });
+on("DELETE", "/users/me", ({ me, body }) => {
+  if (body.confirm !== "DELETE") throw new Fail(400, "VALIDATION_FAILED");
+  const own = db.ms.filter((m) => m.userId === me.id);
+  const gyms = own.filter((m) => m.role === "OWNER" && m.status === "ACTIVE");
+  if (gyms.length && !body.closeGyms) throw new Fail(409, "GYMS_WILL_CLOSE");
+  for (const m of gyms) db.gyms.find((g) => g.id === m.gymId).status = "SUSPENDED";
+  for (const m of own) m.status = "REMOVED";
+  for (const [t, s] of db.sessions) if ((s.userId ?? s) === me.id) db.sessions.delete(t);
+  Object.assign(me, { googleSub: null, email: null, phone: null, username: null, name: "Deleted account" });
+});
 on("POST", "/users/me/device-tokens", () => ({ registered: true }));
 on("DELETE", "/users/me/device-tokens", () => ({ removed: true }));
 

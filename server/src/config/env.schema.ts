@@ -70,6 +70,11 @@ const envObjectSchema = z
       .enum(['true', 'false'], { message: 'FEE_REMINDERS_JOB_ENABLED must be true or false' })
       .default('false')
       .transform((v) => v === 'true'),
+    // The evening "your streak ends today" job. The same exact words.
+    STREAK_REMINDERS_JOB_ENABLED: z
+      .enum(['true', 'false'], { message: 'STREAK_REMINDERS_JOB_ENABLED must be true or false' })
+      .default('false')
+      .transform((v) => v === 'true'),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.OTP_DEV_FIXED_CODE !== undefined), {
     message: 'OTP_DEV_FIXED_CODE must not be set when NODE_ENV=production',
