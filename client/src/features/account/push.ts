@@ -18,6 +18,8 @@ const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectI
 export type PushState = 'on' | 'off' | 'blocked' | 'unavailable'
 // Expo Go has no push on Android and throws when asked, so push needs the dev build or a release build.
 const supported = Platform.OS !== 'web' && Device.isDevice && !!projectId && !isRunningInExpoGo()
+  // Android push needs google-services.json (Firebase) in the build; app.config.ts says whether it is there.
+  && (Platform.OS !== 'android' || Constants.expoConfig?.extra?.androidPush === true)
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) })

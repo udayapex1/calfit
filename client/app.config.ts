@@ -1,9 +1,11 @@
 import type { ExpoConfig } from 'expo/config'
 
-const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
+// EAS project @udaypareta/calfit (from `eas init`). The env var can override it.
+const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || 'f97f6721-5b72-499d-9208-34de525cf463'
 
 const config: ExpoConfig = {
   name: 'CALFIT',
+  owner: 'udaypareta',
   slug: 'calfit',
   version: '1.0.0',
   // The front-desk QR holds calfit://check-in?gym=…&t=…, so the phone's own camera app can open it here too.
@@ -46,7 +48,8 @@ const config: ExpoConfig = {
       : []),
   ],
   experiments: { typedRoutes: true },
-  extra: projectId ? { eas: { projectId } } : {},
+  // androidPush: Android push needs the Firebase file; without it the app hides its push prompts.
+  extra: { eas: { projectId }, androidPush: !!process.env.GOOGLE_SERVICES_JSON },
 }
 
 export default config
