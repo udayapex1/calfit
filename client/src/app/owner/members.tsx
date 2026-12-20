@@ -24,7 +24,7 @@ export default function Members() {
   const count = (label: string, x?: number) => (x === undefined ? label : `${label} ${x}`)
   return (
     <ListScreen
-      title="Members" list={list} keyOf={(m) => m.memberId}
+      bounce title="Members" list={list} keyOf={(m) => m.memberId}
       top={<>
         <AccessBanner />
         <View style={{ flexDirection: 'row', gap: 8 }}>

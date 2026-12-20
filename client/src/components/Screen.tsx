@@ -1,12 +1,13 @@
 import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import { createContext, use, type ReactElement, type ReactNode } from 'react'
-import { FlatList, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View, type ListRenderItem } from 'react-native'
+import { FlatList, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, type FlatListProps, type ListRenderItem, type RefreshControlProps } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import type { Paged } from '@/api/query'
 import { color, MAX_WIDTH, space, TAB_BAR_HEIGHT } from '@/theme'
 
+import { BounceList } from './BounceList'
 import { Empty, ErrorState, Loading, type EmptyProps } from './States'
 import { Text } from './Text'
 import { IconButton } from './ui'
@@ -70,27 +71,30 @@ interface ListProps<T> extends HeaderProps {
   top?: ReactNode
   footer?: ReactNode
   gap?: number
+  /** On trial, Android only: the end of the list bounces as on iOS. */
+  bounce?: boolean
 }
 /** A screen with one cursor-paged list: loading, empty, error, pull to refresh and the next page. */
-export function ListScreen<T>({ list, keyOf, row, empty, top: topContent, footer, gap = space.s, ...header }: ListProps<T>) {
+export function ListScreen<T>({ list, keyOf, row, empty, top: topContent, footer, gap = space.s, bounce, ...header }: ListProps<T>) {
   const { top, bottom } = useSafeAreaInsets()
   const end = useBottomSpace()
   const render: ListRenderItem<T> = ({ item, index }) => row(item, index)
+  const refresh: RefreshControlProps = { refreshing: list.isRefetching && !list.isFetchingNextPage, onRefresh: () => void list.refetch(), tintColor: color.ink, colors: [color.ink], progressViewOffset: top }
+  const props: FlatListProps<T> = {
+    data: list.items,
+    keyExtractor: keyOf,
+    renderItem: render,
+    keyboardShouldPersistTaps: 'handled',
+    contentContainerStyle: [s.content, { gap, paddingTop: top + space.m, paddingBottom: footer ? space.xl : end }],
+    ListHeaderComponent: <View style={{ gap: space.l, paddingBottom: space.s }}><Header {...header} />{topContent}</View>,
+    ListEmptyComponent: list.isPending ? <Loading /> : list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : <Empty {...empty} />,
+    ListFooterComponent: list.isFetchingNextPage ? <Loading rows={1} /> : list.error && list.items.length ? <ErrorState error={list.error} onRetry={() => (list.hasNextPage ? list.fetchNextPage() : list.refetch())} /> : undefined,
+    onEndReachedThreshold: 0.4,
+    onEndReached: () => { if (list.hasNextPage && !list.isFetchingNextPage && !list.error) void list.fetchNextPage() },
+  }
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.fill, { backgroundColor: color.app }]}>
-      <FlatList
-        data={list.items}
-        keyExtractor={keyOf}
-        renderItem={render}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[s.content, { gap, paddingTop: top + space.m, paddingBottom: footer ? space.xl : end }]}
-        ListHeaderComponent={<View style={{ gap: space.l, paddingBottom: space.s }}><Header {...header} />{topContent}</View>}
-        ListEmptyComponent={list.isPending ? <Loading /> : list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : <Empty {...empty} />}
-        ListFooterComponent={list.isFetchingNextPage ? <Loading rows={1} /> : list.error && list.items.length ? <ErrorState error={list.error} onRetry={() => (list.hasNextPage ? list.fetchNextPage() : list.refetch())} /> : undefined}
-        onEndReachedThreshold={0.4}
-        onEndReached={() => { if (list.hasNextPage && !list.isFetchingNextPage && !list.error) void list.fetchNextPage() }}
-        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} tintColor={color.ink} colors={[color.ink]} progressViewOffset={top} />}
-      />
+      {bounce && Platform.OS === 'android' ? <BounceList {...props} refresh={refresh} /> : <FlatList {...props} refreshControl={<RefreshControl {...refresh} />} />}
       {footer && <View style={[s.footer, { paddingBottom: bottom + space.m }]}><View style={s.footerInner}>{footer}</View></View>}
     </KeyboardAvoidingView>
   )

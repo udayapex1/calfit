@@ -3,6 +3,14 @@ import type { ExpoConfig } from 'expo/config'
 // EAS project @udaypareta/calfit (from `eas init`). The env var can override it.
 const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || 'f97f6721-5b72-499d-9208-34de525cf463'
 
+const urbanist = (file: string) => `./node_modules/@expo-google-fonts/urbanist/${file}.ttf`
+/** Home-screen widgets (src/features/widgets). Android redraws them by itself every hour, so a new day shows up. */
+const widget = (name: string, label: string, description: string, columns: 2 | 4, preview: string) => ({
+  name, label, description,
+  minWidth: columns === 4 ? '250dp' : '110dp', minHeight: '110dp', targetCellWidth: columns, targetCellHeight: 2,
+  resizeMode: 'horizontal|vertical' as const, updatePeriodMillis: 3_600_000, previewImage: `./assets/widgets/${preview}.png`,
+})
+
 const config: ExpoConfig = {
   name: 'CALFIT',
   owner: 'udaypareta',
@@ -43,6 +51,17 @@ const config: ExpoConfig = {
       { locationWhenInUsePermission: 'CALFIT checks that you are at the gym when you check in. Your location is not stored.' },
     ],
     ['expo-notifications', { color: '#12121A' }],
+    [
+      'react-native-android-widget',
+      {
+        fonts: [urbanist('500Medium/Urbanist_500Medium'), urbanist('700Bold/Urbanist_700Bold'), urbanist('800ExtraBold/Urbanist_800ExtraBold')],
+        widgets: [
+          widget('Streak', 'Streak', 'Your streak and the last 7 days', 4, 'streak'),
+          widget('CheckIn', 'Check in', 'Open the scanner with one tap', 2, 'check-in'),
+          widget('Badge', 'Next badge', 'How close your next badge is', 2, 'badge'),
+        ],
+      },
+    ],
     // Google Sign-In. Android needs no setting here (its OAuth client is matched by package name and SHA-1).
     // iOS needs the reversed iOS client ID as a URL scheme; leave it unset until there is an iOS client.
     ...(process.env.GOOGLE_IOS_URL_SCHEME
