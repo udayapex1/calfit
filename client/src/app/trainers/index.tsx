@@ -15,7 +15,7 @@ export default function Trainers() {
       back title="Trainers" list={list} keyOf={(t) => t.trainerId} top={<AccessBanner />}
       footer={<WriteButton label="Invite a trainer" icon={Plus} onPress={() => router.push('/trainers/add')} />}
       empty={{ icon: Dumbbell, title: 'No trainers yet', text: 'Trainers write plans and send them to the members you assign to them.' }}
-      row={(t) => <Row left={<Avatar name={t.name} />} title={t.name ?? 'Trainer'} sub={t.status === 'INVITED' ? 'Has not accepted yet' : plural(t.assignedMembers, 'member')} right={t.status === 'INVITED' ? <Tag tone="lemon" label="Invited" /> : undefined} onPress={() => router.push({ pathname: '/trainers/[id]', params: { id: t.trainerId } })} />}
+      row={(t) => <Row left={<Avatar name={t.name} url={t.avatarUrl} />} title={t.name ?? 'Trainer'} sub={t.status === 'INVITED' ? 'Has not accepted yet' : plural(t.assignedMembers, 'member')} right={t.status === 'INVITED' ? <Tag tone="lemon" label="Invited" /> : undefined} onPress={() => router.push({ pathname: '/trainers/[id]', params: { id: t.trainerId } })} />}
     />
   )
 }

@@ -2085,7 +2085,8 @@ Content-Type: application/json
       "viewedAt": null,
       "assignedBy": {
         "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-        "name": "Kavya Nair"
+        "name": "Kavya Nair",
+        "avatarUrl": null
       }
     },
     {
@@ -2101,7 +2102,8 @@ Content-Type: application/json
       "viewedAt": null,
       "assignedBy": {
         "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-        "name": "Kavya Nair"
+        "name": "Kavya Nair",
+        "avatarUrl": null
       }
     }
   ]
@@ -2227,7 +2229,8 @@ Authorization: Bearer <accessToken>
       "viewedAt": null,
       "assignedBy": {
         "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-        "name": "Kavya Nair"
+        "name": "Kavya Nair",
+        "avatarUrl": null
       }
     }
   ],
@@ -2338,7 +2341,8 @@ Authorization: Bearer <accessToken>
   "viewedAt": "2026-12-13T16:17:43.765Z",
   "assignedBy": {
     "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-    "name": "Kavya Nair"
+    "name": "Kavya Nair",
+    "avatarUrl": null
   }
 }
 ```
@@ -2450,7 +2454,8 @@ Authorization: Bearer <accessToken>
       "viewedAt": null,
       "assignedBy": {
         "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-        "name": "Kavya Nair"
+        "name": "Kavya Nair",
+        "avatarUrl": null
       },
       "gym": {
         "gymId": "bcd183e5-f263-483d-ab3f-c2489a2b08d9",
@@ -2470,7 +2475,8 @@ Authorization: Bearer <accessToken>
       "viewedAt": null,
       "assignedBy": {
         "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-        "name": "Kavya Nair"
+        "name": "Kavya Nair",
+        "avatarUrl": null
       },
       "gym": {
         "gymId": "bcd183e5-f263-483d-ab3f-c2489a2b08d9",
@@ -2579,7 +2585,8 @@ Authorization: Bearer <accessToken>
   "viewedAt": "2026-12-13T16:17:43.765Z",
   "assignedBy": {
     "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-    "name": "Kavya Nair"
+    "name": "Kavya Nair",
+    "avatarUrl": null
   },
   "gym": {
     "gymId": "bcd183e5-f263-483d-ab3f-c2489a2b08d9",
@@ -2634,7 +2641,8 @@ Authorization: Bearer <accessToken>
   "viewedAt": "2026-12-13T16:17:43.778Z",
   "assignedBy": {
     "userId": "48e3c2b0-9116-4e5a-abd9-70f34678542d",
-    "name": "Kavya Nair"
+    "name": "Kavya Nair",
+    "avatarUrl": null
   },
   "gym": {
     "gymId": "bcd183e5-f263-483d-ab3f-c2489a2b08d9",

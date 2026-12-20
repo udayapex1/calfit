@@ -37,7 +37,7 @@ export default function TrainerScreen() {
         {trainer && (
           <Card tone="sun" style={{ gap: 14, borderRadius: 32 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <Avatar name={trainer.name} size={60} ring />
+              <Avatar name={trainer.name} url={trainer.avatarUrl} size={60} ring />
               <View style={{ flex: 1 }}><Text v="heading">{trainer.name}</Text><Text v="small" c={color.inkSoft}>{trainer.phone ? formatPhone(trainer.phone) : trainer.phoneMasked}</Text></View>
               {!active && <Tag tone="lemon" label="Invited" />}
             </View>
@@ -51,7 +51,7 @@ export default function TrainerScreen() {
         {active ? <WriteButton label="Assign a member" icon={UserPlus} onPress={() => setPicking(true)} /> : trainer && <Text c={color.mute}>You can assign members after the trainer accepts the invitation.</Text>}
       </>}
       empty={{ icon: Users, title: 'No members assigned', text: 'A member can have more than one trainer.' }}
-      row={(m) => <Row left={<Avatar name={m.name} />} title={m.name ?? 'Member'} sub={m.username ? `@${m.username}` : undefined} right={<IconButton icon={UserMinus} size={42} tone="soft" label={`Unassign ${m.name}`} disabled={!canWrite || unassign.isPending} onPress={() => unassign.mutate(m.memberId)} />} />}
+      row={(m) => <Row left={<Avatar name={m.name} url={m.avatarUrl} />} title={m.name ?? 'Member'} sub={m.username ? `@${m.username}` : undefined} right={<IconButton icon={UserMinus} size={42} tone="soft" label={`Unassign ${m.name}`} disabled={!canWrite || unassign.isPending} onPress={() => unassign.mutate(m.memberId)} />} />}
     />
     <MemberPicker open={picking} onClose={() => setPicking(false)} title="Assign a member" busy={assign.isPending} exclude={new Set(list.items.map((m) => m.memberId))} onPick={(m) => assign.mutate(m.memberId)} />
     <Confirm open={removing} onClose={() => setRemoving(false)} title={`Remove ${trainer?.name ?? 'this trainer'}?`} text="They lose access and their members are unassigned. Templates they wrote and plans they sent are kept." action="Remove" danger busy={remove.isPending} onConfirm={() => remove.mutate(id)} />

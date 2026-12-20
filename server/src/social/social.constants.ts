@@ -12,6 +12,13 @@ export const RECORD_POST_MAX_DAYS_BACK = 7;
 // A follow, like or request by the same person about the same thing is told once in this time.
 export const REPEAT_NOTICE_HOURS = 24;
 
+export const MAX_POSTS_PER_DAY = 20;
+export const MAX_COMMENTS_PER_DAY = 200;
+export const MAX_CAPTION = 500;
+export const MAX_COMMENT = 300;
+// Several comments in a row on one post buzz the phone once in this time. All of them are listed in the app.
+export const COMMENT_PUSH_MINUTES = 60;
+
 export const MAX_REPORTS_PER_DAY = 20;
 
 // Fixed messages, so a cheer can never be used to send abuse.

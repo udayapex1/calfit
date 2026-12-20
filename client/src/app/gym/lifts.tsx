@@ -29,7 +29,7 @@ export default function LiftRequests() {
       row={(r) => (
         <Card style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Avatar name={r.user.name} size={50} />
+            <Avatar name={r.user.name} url={r.user.avatarUrl} size={50} />
             <View style={{ flex: 1 }}><Text v="strong">{r.user.name}</Text><Text v="small" c={color.mute}>{r.name} · {relativeDay(r.performedOn)}</Text></View>
             <Text v="heading" num>{setText(r)}</Text>
           </View>

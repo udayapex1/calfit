@@ -12,7 +12,7 @@ export interface AssignmentView {
   endDate: string | null;
   sentAt: string;
   viewedAt: string | null;
-  assignedBy: { userId: string; name: string | null };
+  assignedBy: { userId: string; name: string | null; avatarUrl: string | null };
 }
 
 // One row per kind (D6): exactly one of workoutPlanId and dietPlanId is set on rows this module writes.
@@ -31,7 +31,7 @@ export const ASSIGNMENT_SELECT = {
   viewedAt: true,
   workoutPlan: { select: { title: true } },
   dietPlan: { select: { title: true } },
-  assignedBy: { select: { id: true, name: true } },
+  assignedBy: { select: { id: true, name: true, avatarUrl: true } },
 } as const;
 
 export interface AssignmentRow {
@@ -49,7 +49,7 @@ export interface AssignmentRow {
   viewedAt: Date | null;
   workoutPlan: { title: string } | null;
   dietPlan: { title: string } | null;
-  assignedBy: { id: string; name: string | null };
+  assignedBy: { id: string; name: string | null; avatarUrl: string | null };
 }
 
 export const kindOf = (row: { workoutPlanId: string | null }): PlanKind => (row.workoutPlanId ? 'WORKOUT' : 'DIET');
@@ -67,7 +67,7 @@ export function toAssignmentView(row: AssignmentRow): AssignmentView {
     endDate: row.endDate ? toDateOnly(row.endDate) : null,
     sentAt: row.sentAt.toISOString(),
     viewedAt: row.viewedAt ? row.viewedAt.toISOString() : null,
-    assignedBy: { userId: row.assignedBy.id, name: row.assignedBy.name },
+    assignedBy: { userId: row.assignedBy.id, name: row.assignedBy.name, avatarUrl: row.assignedBy.avatarUrl },
   };
 }
 

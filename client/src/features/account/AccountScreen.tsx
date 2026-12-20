@@ -44,7 +44,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
     <Screen back={back} title={back ? 'Account' : 'You'}>
       <Card tone="lav" style={{ gap: 12, borderRadius: 32 }}>
         <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-          <Avatar name={me.name} size={64} ring />
+          <Avatar name={me.name} url={me.avatarUrl} size={64} ring />
           <View style={{ flex: 1 }}><Text v="heading">{me.name}</Text><Text v="small" c={color.inkSoft}>@{me.username}{me.phone ? ` · ${formatPhone(me.phone)}` : ''}</Text></View>
         </View>
         {!!me.bio && <Text>{me.bio}</Text>}

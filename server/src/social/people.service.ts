@@ -277,7 +277,7 @@ export class PeopleService {
     return this.report(me, 'POST', postId, dto);
   }
 
-  private async report(me: string, targetType: 'USER' | 'POST', targetId: string, dto: ReportDto) {
+  async report(me: string, targetType: 'USER' | 'POST' | 'COMMENT', targetId: string, dto: ReportDto) {
     const open = await this.prisma.report.count({ where: { reporterId: me, targetType, targetId, status: { in: ['OPEN', 'REVIEWING'] } } });
     if (open > 0) return { received: true }; // one open report by one person about one thing is enough
     const today = await this.prisma.report.count({ where: { reporterId: me, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
@@ -331,7 +331,7 @@ export class PeopleService {
     return toPerson(me, await this.person(me, userId, {}));
   }
 
-  private async adult(me: string) {
+  async adult(me: string) {
     const user = await this.prisma.user.findFirst({
       where: { id: me, profileCompletedAt: { not: null }, dateOfBirth: { lte: adultBornBy() } },
       select: { name: true },

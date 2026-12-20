@@ -1,14 +1,16 @@
 import { useState } from 'react'
 
-import { useEditProfile, useMe, type ProfileChange } from '@/api/auth'
+import { useEditProfile, useMe, useProfilePhoto, type ProfileChange } from '@/api/auth'
 import { errorText, hasCode } from '@/api/errors'
 import type { Me } from '@/api/types'
 import { Chips, Field, useForm } from '@/components/Form'
 import { goBack, Screen } from '@/components/Screen'
 import { Text } from '@/components/Text'
-import { Button, Card, Detail } from '@/components/ui'
+import { Avatar, Button, Card, Detail } from '@/components/ui'
 import { formatDay } from '@/lib/dates'
 import { formatPhone, oneLine } from '@/lib/format'
+import { PhotoButtons } from '@/features/photos/PhotoButtons'
+import { uploadPhoto } from '@/features/photos/photo'
 import { useUsernameCheck } from '@/features/account/useUsernameCheck'
 import { maxLength, text, username } from '@/lib/validate'
 import { toast } from '@/state/toast'
@@ -44,6 +46,7 @@ function Edit({ me }: { me: Me }) {
   const user = form.bind('username')
   return (
     <Screen back title="Edit profile" footer={<Button label="Save" busy={save.isPending} onPress={submit} />}>
+      <ProfilePhoto me={me} />
       <Field label="Full name" required {...form.bind('name')} autoCapitalize="words" maxLength={60} />
       <Field label="Username" required {...user} error={user.error ?? check.error} hint={check.hint ?? 'You can change it once every 30 days.'} autoCapitalize="none" autoCorrect={false} maxLength={30} />
       <Field label="Bio" {...form.bind('bio')} multiline maxLength={150} hint={`${form.values.bio.length} of 150`} />
@@ -59,5 +62,16 @@ function Edit({ me }: { me: Me }) {
         <Text v="small" c={color.mute}>These cannot be changed here.</Text>
       </Card>
     </Screen>
+  )
+}
+
+function ProfilePhoto({ me }: { me: Me }) {
+  const photo = useProfilePhoto(() => toast('Profile photo saved'))
+  return (
+    <Card style={{ gap: 14, alignItems: 'center' }}>
+      <Avatar name={me.name} url={me.avatarUrl} size={104} />
+      <PhotoButtons square busy={photo.isPending} onPicked={(p) => photo.mutate(() => uploadPhoto(p, 'AVATAR'))} onRemove={me.avatarUrl ? () => photo.mutate(null) : undefined} />
+      <Text v="small" center c={color.mute}>People who can find you on CALFIT, and the staff of your gyms, see this photo.</Text>
+    </Card>
   )
 }

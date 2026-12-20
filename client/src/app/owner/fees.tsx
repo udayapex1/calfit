@@ -34,7 +34,7 @@ export default function Fees() {
         <Chips label="Status" value={filter} onChange={setFilter} options={FILTERS} />
       </>}
       empty={filter === 'OVERDUE' ? { icon: Wallet, tone: 'mint', title: 'Nothing overdue', text: 'Everyone has paid on time.' } : { icon: Wallet, title: 'No fees here', text: 'Open a member and add a fee.' }}
-      row={(f) => <Row left={<Avatar name={f.member.name} />} title={f.member.name ?? 'Member'} sub={`${f.balance > 0 ? `${rupees(f.balance)} to pay` : rupees(f.amount)} · due ${formatDay(f.dueDate)}\n${f.plan?.name ?? 'Fee'}`} right={<FeeTag status={f.status} />} chevron={false} onPress={() => router.push({ pathname: '/fees/[id]', params: { id: f.feeId } })} />}
+      row={(f) => <Row left={<Avatar name={f.member.name} url={f.member.avatarUrl} />} title={f.member.name ?? 'Member'} sub={`${f.balance > 0 ? `${rupees(f.balance)} to pay` : rupees(f.amount)} · due ${formatDay(f.dueDate)}\n${f.plan?.name ?? 'Fee'}`} right={<FeeTag status={f.status} />} chevron={false} onPress={() => router.push({ pathname: '/fees/[id]', params: { id: f.feeId } })} />}
     />
   )
 }

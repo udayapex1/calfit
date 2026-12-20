@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { request } from './client'
 import { queryClient, usePages, useWrite, type BodyOf } from './query'
-import type { FeedPost, Liked, Page, Person, PersonName, PersonProfile, Sharing } from './types'
+import type { FeedPost, Liked, Page, Person, PersonName, PersonProfile, PostComment, Sharing } from './types'
 
 import { patchPost } from '@/lib/social'
 
@@ -40,22 +40,40 @@ export const useCheer = (onDone: () => void) =>
 export const useBlock = (onDone: () => void) =>
   useWrite<{ userId: string; on: boolean }, void>({ run: ({ userId, on }) => request(person(userId, '/block'), { method: on ? 'PUT' : 'DELETE' }), refresh: [...changed, ['gym']], onDone })
 export const useReport = (onDone: () => void) =>
-  useWrite<{ about: 'people' | 'posts'; id: string; body: Report }, { received: boolean }>({ run: ({ about, id, body }) => request(`/${about}/${encodeURIComponent(id)}/report`, { method: 'POST', body }), onDone })
+  useWrite<{ about: 'people' | 'posts' | 'comments'; id: string; body: Report }, { received: boolean }>({ run: ({ about, id, body }) => request(`/${about}/${encodeURIComponent(id)}/report`, { method: 'POST', body }), onDone })
 
-const patch = (postId: string, change: (p: FeedPost) => FeedPost | null) => queryClient.setQueriesData<Pages>({ queryKey: ['feed'] }, (d) => patchPost(d, postId, change))
+const postKey = (id: string) => ['post', id]
+export const usePost = (id: string) => useQuery({ queryKey: postKey(id), queryFn: ({ signal }) => request<FeedPost>(`/posts/${encodeURIComponent(id)}`, { signal }), enabled: !!id })
+/** Changes a post wherever it is loaded: in every feed and on its own screen. */
+function patch(postId: string, change: (p: FeedPost) => FeedPost | null) {
+  queryClient.setQueriesData<Pages>({ queryKey: ['feed'] }, (d) => patchPost(d, postId, change))
+  queryClient.setQueryData<FeedPost>(postKey(postId), (p) => (p && change(p)) ?? undefined)
+}
 /** The heart changes at once and is put right when the answer differs. */
 export const useLike = () =>
   useWrite<{ postId: string; on: boolean }, Liked>({
     run: async ({ postId, on }) => {
-      await queryClient.cancelQueries({ queryKey: ['feed'] }) // an older answer must not undo the tap
+      await Promise.all([['feed'], postKey(postId)].map((queryKey) => queryClient.cancelQueries({ queryKey }))) // an older answer must not undo the tap
       patch(postId, (p) => (p.likedByMe === on ? p : { ...p, likedByMe: on, likesCount: Math.max(0, p.likesCount + (on ? 1 : -1)) }))
       return request(`/posts/${postId}/like`, { method: on ? 'PUT' : 'DELETE' })
     },
     onDone: (r) => patch(r.postId, (p) => ({ ...p, likedByMe: r.likedByMe, likesCount: r.likesCount })),
-    onFail: () => void queryClient.invalidateQueries({ queryKey: ['feed'] }),
+    onFail: () => { for (const key of ['feed', 'post']) void queryClient.invalidateQueries({ queryKey: [key] }) },
   })
 export const useDeletePost = (onDone: () => void) =>
   useWrite<string, void>({ run: (id) => request(`/posts/${id}`, { method: 'DELETE' }), refresh: [['feed']], onDone: (_, id) => { patch(id, () => null); onDone() } })
+
+export type NewPost = BodyOf<'/api/v1/posts', 'post'>
+export const useCreatePost = (onDone: () => void, onFail: (e: unknown) => void) =>
+  useWrite<() => Promise<NewPost>, FeedPost>({ run: async (body) => request('/posts', { method: 'POST', body: await body() }), refresh: [['feed']], onDone, onFail })
+
+const commentsKey = (postId: string) => ['comments', postId]
+export const useComments = (postId: string) => usePages<PostComment>(commentsKey(postId), `/posts/${encodeURIComponent(postId)}/comments`, { limit: 50 }, !!postId)
+const count = (postId: string, by: number) => patch(postId, (p) => ({ ...p, commentsCount: Math.max(0, p.commentsCount + by) }))
+export const useComment = (postId: string, onDone: () => void) =>
+  useWrite<string, PostComment>({ run: (body) => request(`/posts/${postId}/comments`, { method: 'POST', body: { body } }), refresh: [commentsKey(postId)], onDone: () => { count(postId, 1); onDone() } })
+export const useDeleteComment = (postId: string, onDone: () => void) =>
+  useWrite<string, void>({ run: (id) => request(`/comments/${id}`, { method: 'DELETE' }), refresh: [commentsKey(postId)], onDone: () => { count(postId, -1); onDone() } })
 
 const sharing = ['people', 'sharing']
 export const useSharing = () => useQuery({ queryKey: sharing, queryFn: ({ signal }) => request<Sharing>('/users/me/sharing', { signal }) })

@@ -36,6 +36,9 @@ export const inMyGyms = (me: string): Prisma.UserWhereInput => ({
 
 const achievements: Prisma.PostWhereInput = { kind: { in: ['RECORD', 'BADGE'] } };
 
+// What people write themselves. Writing it is sharing it, so no setting applies.
+const written = { kind: 'POST' } satisfies Prisma.PostWhereInput;
+
 const live: Prisma.PostWhereInput = { status: 'ACTIVE', deletedAt: null };
 const mine = (me: string): Prisma.PostWhereInput => ({ authorId: me });
 const fromFriends = (me: string): Prisma.PostWhereInput => ({
@@ -46,14 +49,19 @@ const fromFriends = (me: string): Prisma.PostWhereInput => ({
 // The posts of people I follow, and my own.
 export const followingFeed = (me: string): Prisma.PostWhereInput => ({
   ...live,
-  OR: [mine(me), { ...achievements, author: { ...reachable(me), ...followedBy(me), shareAchievements: true } }, fromFriends(me)],
+  OR: [
+    mine(me),
+    { ...written, author: { ...reachable(me), ...followedBy(me) } },
+    { ...achievements, author: { ...reachable(me), ...followedBy(me), shareAchievements: true } },
+    fromFriends(me),
+  ],
 });
 
-// New records of people with a public profile in my gyms.
+// Posts and new records of people with a public profile in my gyms.
 export const gymFeed = (me: string): Prisma.PostWhereInput => ({
   ...live,
-  kind: 'RECORD',
-  author: { ...inMyGyms(me), OR: [{ id: me }, { ...reachable(me), privacy: 'PUBLIC', shareAchievements: true }] },
+  author: { ...inMyGyms(me), OR: [{ id: me }, { ...reachable(me), privacy: 'PUBLIC' }] },
+  OR: [written, { kind: 'RECORD', author: { OR: [{ id: me }, { shareAchievements: true }] } }],
 });
 
 // Any post I may open, like or report.
@@ -61,7 +69,15 @@ export const visiblePosts = (me: string): Prisma.PostWhereInput => ({
   ...live,
   OR: [
     mine(me),
+    { ...written, author: { ...reachable(me), OR: [{ privacy: 'PUBLIC' }, followedBy(me)] } },
     { ...achievements, author: { ...reachable(me), shareAchievements: true, OR: [{ privacy: 'PUBLIC' }, followedBy(me)] } },
     fromFriends(me),
   ],
+});
+
+// Comments I may read on a post I may open: not those of people blocked either way or suspended.
+export const visibleComments = (me: string): Prisma.CommentWhereInput => ({
+  status: 'ACTIVE',
+  deletedAt: null,
+  author: { OR: [{ id: me }, reachable(me)] },
 });

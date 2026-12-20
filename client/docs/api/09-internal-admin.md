@@ -564,7 +564,7 @@ Exact bodies, one per line, in the order of the table:
 
 ## GET /internal/admin/reports: Reports from the app
 
-What people reported, oldest first. Query: `status` (`OPEN` by default, `REVIEWING`, `ACTIONED`, `DISMISSED`), `limit` (1-100, default 50), `cursor`. Each item has the `reason`, `details`, the `reporter`, and the `target`: the person, or the post with its author. Phone numbers are not included.
+What people reported, oldest first. Query: `status` (`OPEN` by default, `REVIEWING`, `ACTIONED`, `DISMISSED`), `limit` (1-100, default 50), `cursor`. Each item has the `reason`, `details`, the `reporter`, and the `target`: the person, the post with its author, text and photo, or the comment. Phone numbers are not included.
 
 ## PATCH /internal/admin/reports/{reportId}: Answer a report
 
@@ -576,7 +576,7 @@ Closes every open report about the same thing and writes an audit log entry.
 | `REMOVE_POST` | The post leaves every feed |
 | `SUSPEND_USER` | The person (for a post: its author) can no longer use the app. A reported post is removed too |
 
-`note` is optional, 3 to 200 characters. Errors: `REPORT_NOT_FOUND` (404), `REPORT_ALREADY_RESOLVED` and `REPORT_IS_NOT_ABOUT_A_POST` (409).
+`note` is optional, 3 to 200 characters. Errors: `REPORT_NOT_FOUND` (404), `REPORT_ALREADY_RESOLVED` and `REPORT_ACTION_DOES_NOT_FIT` (409).
 
 ```json
 { "action": "SUSPEND_USER", "note": "Repeated harassment" }

@@ -46,7 +46,7 @@ export default function SharingScreen() {
           {(b) => b.items.length === 0
             ? <Row left={<RowIcon icon={ShieldCheck} />} title="Nobody" sub="You can block someone from their profile" />
             : <View style={{ gap: 8 }}>{b.items.map((p) => (
-                <Row key={p.userId} left={<Avatar name={p.name} />} title={p.name ?? ''} sub={`@${p.username}`} actions={<Button small variant="light" label="Unblock" busy={block.isPending && block.variables.userId === p.userId} onPress={() => block.mutate({ userId: p.userId, on: false })} />} />
+                <Row key={p.userId} left={<Avatar name={p.name} url={p.avatarUrl} />} title={p.name ?? ''} sub={`@${p.username}`} actions={<Button small variant="light" label="Unblock" busy={block.isPending && block.variables.userId === p.userId} onPress={() => block.mutate({ userId: p.userId, on: false })} />} />
               ))}</View>}
         </Loaded>
       </Section>

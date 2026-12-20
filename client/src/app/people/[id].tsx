@@ -46,7 +46,7 @@ function Top({ p }: { p: PersonProfile }) {
   return <>
     <Card tone="lav" style={{ gap: 14, borderRadius: 32 }}>
       <View style={s.who}>
-        <Avatar name={p.name} size={64} ring />
+        <Avatar name={p.name} url={p.avatarUrl} size={64} ring />
         <View style={{ flex: 1 }}>
           <Text v="heading">{p.name}</Text>
           <Text v="small" c={color.inkSoft}>@{p.username}{p.gyms.length ? ` · ${p.gyms.map((g) => g.name).join(', ')}` : ''}</Text>

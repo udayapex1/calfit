@@ -31,7 +31,7 @@ export default function TrainerHome() {
         <PushCard />
       </>}
       empty={{ icon: Users, title: 'No members yet', text: 'The gym owner assigns members to you. They show up here.' }}
-      row={(m) => <Row left={<Avatar name={m.name} />} title={m.name ?? 'Member'} sub={`With you since ${formatDay(dayOf(m.assignedAt))}`} onPress={() => router.push({ pathname: '/members/plans', params: { memberId: m.memberId, name: m.name ?? '' } })} />}
+      row={(m) => <Row left={<Avatar name={m.name} url={m.avatarUrl} />} title={m.name ?? 'Member'} sub={`With you since ${formatDay(dayOf(m.assignedAt))}`} onPress={() => router.push({ pathname: '/members/plans', params: { memberId: m.memberId, name: m.name ?? '' } })} />}
     />
   )
 }

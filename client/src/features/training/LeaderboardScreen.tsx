@@ -22,7 +22,7 @@ function Entry({ e }: { e: LeaderboardEntry }) {
   return (
     <Pressable accessibilityRole="button" accessibilityHint="Opens the profile" onPress={() => openPerson(e.userId)} accessibilityLabel={`Rank ${e.rank}: ${e.isMe ? 'you' : e.name}, ${setText(e)}${e.verified ? ', verified' : ''}`} style={({ pressed }) => [s.entry, e.isMe && { backgroundColor: color.lav, borderColor: color.lav }, pressed && { opacity: 0.75 }]}>
       <View style={[s.rank, e.rank <= 3 && { backgroundColor: PODIUM[e.rank - 1] }]}><Text v="label" num allowFontScaling={false}>{e.rank}</Text></View>
-      <Avatar name={e.name} size={40} />
+      <Avatar name={e.name} url={e.avatarUrl} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text v="strong" numberOfLines={1}>{e.isMe ? 'You' : e.name}</Text>
         <Text v="small" c={e.isMe ? color.inkSoft : color.mute} numberOfLines={1}>@{e.username}</Text>

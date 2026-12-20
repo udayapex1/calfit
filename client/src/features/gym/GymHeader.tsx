@@ -19,7 +19,7 @@ export function GymHeader({ children }: { children?: ReactNode }) {
   return (
     <View style={s.row}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${current?.gymName}, ${current ? ROLE_NAME[current.role] : ''}. Switch gym or role`} onPress={() => router.push('/gyms')} style={({ pressed }) => [s.who, pressed && { opacity: 0.7 }]}>
-        <Avatar name={me?.name ?? null} size={52} />
+        <Avatar name={me?.name ?? null} url={me?.avatarUrl} size={52} />
         <View style={{ flex: 1 }}>
           <Text v="heading" numberOfLines={1}>Hello, {firstName(me?.name ?? null)}</Text>
           <View style={s.gym}>

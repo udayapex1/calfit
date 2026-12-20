@@ -7,9 +7,18 @@ export const relationText = (r: Relation) => (r.friends ? 'Friend' : r.followsMe
 
 /** The first line of a post, after the person's name. */
 export function postTitle(p: Pick<FeedPost, 'kind' | 'records' | 'badge'>) {
+  if (p.kind === 'POST') return ''
   if (p.kind === 'CHECK_IN') return 'checked in'
   if (p.kind === 'BADGE') return `earned the ${p.badge?.name ?? 'streak'} badge`
   return p.records.length > 1 ? `set ${p.records.length} new records` : 'set a new record'
+}
+
+/** Very tall or wide photos are cropped in the feed, so that one post never fills more than a screen. */
+export const frameRatio = (p: { width: number; height: number }) => Math.min(1.9, Math.max(0.75, p.width / p.height))
+/** The size to shrink a photo to. Small ones stay as they are. */
+export function fitWithin({ width, height }: { width: number; height: number }, max: number) {
+  if (Math.max(width, height) <= max) return null
+  return width >= height ? { width: max } : { height: max }
 }
 
 /** "+5 kg" over the record before, "More reps" at the same weight, "First record" without one. */

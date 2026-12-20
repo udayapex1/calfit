@@ -15,7 +15,7 @@ export function PersonRow({ person, actions }: { person: Person; actions?: React
   const known = relationText(person.relation)
   return (
     <Row
-      left={<Avatar name={person.name} />} title={person.relation.isMe ? 'You' : (person.name ?? '')} sub={`@${person.username}${known ? ` · ${known}` : ''}`}
+      left={<Avatar name={person.name} url={person.avatarUrl} />} title={person.relation.isMe ? 'You' : (person.name ?? '')} sub={`@${person.username}${known ? ` · ${known}` : ''}`}
       right={person.isPrivate && !person.relation.isMe ? <Lock size={15} color={color.mute} accessibilityLabel="Private profile" /> : undefined}
       chevron={false} onPress={() => openPerson(person.userId)} actions={actions ?? <FollowButton small person={person} />}
     />

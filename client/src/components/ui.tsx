@@ -1,3 +1,4 @@
+import { Image } from 'expo-image'
 import type { LucideIcon } from 'lucide-react-native'
 import { ChevronRight } from 'lucide-react-native'
 import type { ReactNode } from 'react'
@@ -86,11 +87,13 @@ export function Tag({ label, tone, icon: Icon }: { label: string; tone?: Tone; i
 
 const AVATAR = [color.lav, color.sun, color.sky, color.rose, color.mint, color.lemon]
 /** Initials on a palette colour that stays the same for a person. No route stores photos yet. */
-export function Avatar({ name, size = 44, ring }: { name: string | null; size?: number; ring?: boolean }) {
+/** The profile photo. Without one, or while it loads, the initials. */
+export function Avatar({ name, url, size = 44, ring }: { name: string | null; url: string | null | undefined; size?: number; ring?: boolean }) {
   const n = [...(name ?? '?')].reduce((a, ch) => a + ch.charCodeAt(0), 0)
   return (
     <View importantForAccessibility="no" accessibilityElementsHidden style={[s.avatar, { width: size, height: size, backgroundColor: AVATAR[n % AVATAR.length] }, ring && s.ring]}>
       <Text v="label" allowFontScaling={false} style={{ fontSize: size * 0.36, lineHeight: size * 0.46 }}>{initials(name)}</Text>
+      {!!url && <Image source={url} recyclingKey={url} contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />}
     </View>
   )
 }
@@ -166,7 +169,7 @@ const s = StyleSheet.create({
   badge: { position: 'absolute', top: 11, right: 11, width: 11, height: 11, borderRadius: 6, backgroundColor: color.focus, borderWidth: 2, borderColor: color.white },
   card: { borderRadius: radius.card, padding: space.xl },
   tag: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 4 },
-  avatar: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  avatar: { borderRadius: radius.pill, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   ring: { borderWidth: 2, borderColor: color.white },
   row: { minHeight: 64, borderRadius: 32, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingLeft: 10, paddingRight: 18 },
   rowMain: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12 },

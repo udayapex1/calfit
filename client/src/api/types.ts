@@ -277,7 +277,7 @@ export interface PlanAssignment {
   endDate: Day | null
   sentAt: Instant
   viewedAt: Instant | null
-  assignedBy: Author
+  assignedBy: Author & { avatarUrl: string | null }
 }
 export interface PlansSent { assignments: PlanAssignment[] }
 export interface MyPlan extends PlanAssignment { gym: { gymId: string; gymName: string } }
@@ -318,7 +318,7 @@ export interface FeeBase {
 }
 export interface Fee extends FeeBase {
   memberId: string
-  member: { name: string | null; phone: string | null; phoneMasked: string | null; status: MemberStatus }
+  member: { name: string | null; avatarUrl: string | null; phone: string | null; phoneMasked: string | null; status: MemberStatus }
 }
 export interface FeeDetail extends Fee { payments: Payment[] }
 export interface MyFee extends FeeBase { payments: Payment[] }
@@ -336,7 +336,7 @@ export interface Broadcast {
   sentAt: Instant
   createdBy: Author
 }
-export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string }
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string }
 export interface AppNotification {
   id: string
   type: string
@@ -370,9 +370,9 @@ export interface WorkoutSaved { workout: Workout; newRecords: PersonalRecord[] }
 export interface ExerciseOption { key: string; name: string }
 export interface Fitness { totalWorkouts: number; totalVolumeKg: number; weeks: { weekStart: Day; workouts: number; volumeKg: number }[]; records: PersonalRecord[] }
 export interface RecordHistory { exercise: string; name: string; timesLogged: number; history: Lift[] }
-export interface LeaderboardEntry extends LiftSet { rank: number; userId: string; name: string | null; username: string | null; isMe: boolean; performedOn: Day; verified: boolean }
+export interface LeaderboardEntry extends LiftSet { rank: number; userId: string; name: string | null; username: string | null; avatarUrl: string | null; isMe: boolean; performedOn: Day; verified: boolean }
 export interface Leaderboard { exercise: string; name: string; verifiedOnly: boolean; items: LeaderboardEntry[]; me: LeaderboardEntry | null }
-export interface LiftRequest extends LiftSet { liftId: string; exercise: string; name: string; performedOn: Day; requestedAt: Instant | null; user: { id: string; name: string | null; username: string | null } }
+export interface LiftRequest extends LiftSet { liftId: string; exercise: string; name: string; performedOn: Day; requestedAt: Instant | null; user: { id: string; name: string | null; username: string | null; avatarUrl: string | null } }
 export interface LiftReviewed { liftId: string; status: 'VERIFIED' | 'REJECTED' }
 
 // Friends and the feed
@@ -384,16 +384,24 @@ export interface Person extends PersonName { isPrivate: boolean; relation: Relat
 export interface PostRecord extends LiftSet { exercise: string; name: string; performedOn: Day; verified: boolean; previousKg: number | null }
 export interface FeedPost {
   postId: string
-  kind: 'RECORD' | 'BADGE' | 'CHECK_IN'
+  /** POST is one that the person wrote. The others are made by the server. */
+  kind: 'POST' | 'RECORD' | 'BADGE' | 'CHECK_IN'
   createdAt: Instant
   author: PersonName
   isMine: boolean
+  caption: string | null
+  photo: Photo | null
   records: PostRecord[]
   badge: { code: string; name: string; threshold: number } | null
   gymName: string | null
   likesCount: number
+  commentsCount: number
   likedByMe: boolean
 }
+export interface Photo { url: string; width: number; height: number }
+export interface PostComment { commentId: string; body: string; createdAt: Instant; author: PersonName; isMine: boolean; canDelete: boolean }
+/** Where and how to send a photo. Every field goes along as it is. */
+export interface UploadPermit { uploadUrl: string; fields: Record<string, string> }
 export interface Liked { postId: string; likedByMe: boolean; likesCount: number }
 /** stats is null when the person does not show them to you. */
 export interface PersonProfile extends Person {

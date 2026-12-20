@@ -83,6 +83,13 @@ export const useSaveProfile = ({ onFail }: Fail) =>
   useWrite<ProfileInput, Profile>({ run: (body) => request('/users/me/profile', { method: 'PUT', body }), refresh: [meKey], onDone: merge, onFail })
 export const useEditProfile = ({ onFail, onDone }: Fail & { onDone?: () => void }) =>
   useWrite<ProfileChange, Profile>({ run: (body) => request('/users/me/profile', { method: 'PATCH', body }), refresh: [meKey], onDone: (p) => { merge(p); onDone?.() }, onFail })
+/** Saved at once, apart from the rest of the profile. null takes the photo away. */
+export const useProfilePhoto = (onDone: () => void) =>
+  useWrite<(() => Promise<BodyOf<'/api/v1/users/me/photo', 'put'>>) | null, { avatarUrl: string | null }>({
+    run: async (photo) => (photo ? request('/users/me/photo', { method: 'PUT', body: await photo() }) : request('/users/me/photo', { method: 'DELETE' })),
+    refresh: [meKey, ['people'], ['feed']],
+    onDone: (r) => { queryClient.setQueryData<Me>(meKey, (me) => me && { ...me, ...r }); onDone() },
+  })
 export const useAskGuardian = ({ onFail, onDone }: Fail & { onDone?: (r: GuardianRequested) => void }) =>
   useWrite<BodyOf<'/api/v1/users/me/guardian', 'post'>, GuardianRequested>({ run: (body) => request('/users/me/guardian', { method: 'POST', body }), refresh: [meKey], onDone, onFail })
 export const useVerifyGuardian = ({ onFail }: Fail) =>

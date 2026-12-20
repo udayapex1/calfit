@@ -28,7 +28,7 @@ export function PlanCard({ plan }: { plan: MyPlan }) {
       <Text v="title" style={{ paddingRight: 70 }}>{plan.title}</Text>
       {period && <Text v="small" c={color.inkSoft}>{period}</Text>}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 'auto' }}>
-        <Avatar name={plan.assignedBy.name} size={34} ring />
+        <Avatar name={plan.assignedBy.name} url={plan.assignedBy.avatarUrl} size={34} ring />
         <Text v="small" style={{ flex: 1 }}>{plan.assignedBy.name ?? 'Your trainer'} · {plan.gym.gymName}{'\n'}{ago(plan.sentAt)}</Text>
       </View>
     </Card>

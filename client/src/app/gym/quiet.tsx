@@ -24,7 +24,7 @@ export default function Quiet() {
       empty={{ icon: PartyPopper, tone: 'mint', title: 'Everyone is showing up', text: `No active member has been away for ${days} days.` }}
       row={(m) => (
         <Row
-          left={<Avatar name={m.name} />} title={m.name ?? 'Member'} chevron={false} onPress={() => router.push({ pathname: '/members/[id]', params: { id: m.memberId } })}
+          left={<Avatar name={m.name} url={m.avatarUrl} />} title={m.name ?? 'Member'} chevron={false} onPress={() => router.push({ pathname: '/members/[id]', params: { id: m.memberId } })}
           sub={m.lastCheckInDate ? `${plural(m.daysSince ?? 0, 'day')} since ${formatDay(m.lastCheckInDate)}` : m.joinedOn ? `Joined ${formatDay(m.joinedOn)}, never checked in` : 'Never checked in'}
           actions={m.phone ? (
             <View style={{ flexDirection: 'row', gap: 6, marginRight: -8 }}>

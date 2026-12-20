@@ -114,17 +114,17 @@ export class AdminController {
   @Patch('reports/:reportId')
   @ApiOperation({
     summary: 'Answer a report',
-    description: 'Closes every open report about the same thing. SUSPEND_USER on a post also removes the post.',
+    description: 'Closes every open report about the same thing. SUSPEND_USER on a post or comment also removes it. A removed photo is deleted.',
   })
   @ApiBody({
     schema: {
       type: 'object',
       required: ['action'],
-      properties: { action: { type: 'string', enum: ['DISMISS', 'REMOVE_POST', 'SUSPEND_USER'] }, note: { type: 'string', maxLength: 200 } },
+      properties: { action: { type: 'string', enum: ['DISMISS', 'REMOVE_POST', 'REMOVE_COMMENT', 'SUSPEND_USER'] }, note: { type: 'string', maxLength: 200 } },
     },
   })
   @ApiResponse({ status: 404, description: 'REPORT_NOT_FOUND' })
-  @ApiResponse({ status: 409, description: 'REPORT_ALREADY_RESOLVED or REPORT_IS_NOT_ABOUT_A_POST' })
+  @ApiResponse({ status: 409, description: 'REPORT_ALREADY_RESOLVED or REPORT_ACTION_DOES_NOT_FIT' })
   resolveReport(@Param('reportId') reportId: string, @Body() body: unknown, @ClientInfo() client: ClientDetails) {
     return this.reports.resolve(reportId, parseWith(resolveReportSchema, body), client.ip);
   }

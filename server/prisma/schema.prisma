@@ -247,6 +247,7 @@ model User {
   username           String?        @unique // store lowercase (see extras.sql CHECK)
   name               String?
   avatarUrl          String?
+  avatarPublicId     String? // the Cloudinary id behind avatarUrl, to delete the photo
   bio                String?
   dateOfBirth        DateTime?      @db.Date
   profileCompletedAt DateTime?
@@ -824,6 +825,7 @@ model PostMedia {
   id               String           @id @default(uuid()) @db.Uuid
   postId           String           @db.Uuid
   url              String
+  publicId         String           @unique // the Cloudinary id, to delete the photo
   type             MediaType        @default(IMAGE)
   width            Int?
   height           Int?
@@ -838,6 +840,21 @@ model PostMedia {
   @@index([postId])
   @@index([moderationStatus])
   @@map("post_media")
+}
+
+// Every photo this server allowed to be uploaded to Cloudinary. A row lives as long as the photo may exist there:
+// the hourly cleanup deletes the photo once deleteAt has passed, and then the row.
+model MediaUpload {
+  publicId  String    @id
+  userId    String    @db.Uuid // plain id
+  purpose   String // POST or AVATAR
+  createdAt DateTime  @default(now())
+  usedAt    DateTime? // null: uploaded at most, not on a post or profile yet
+  deleteAt  DateTime? // a day ahead until it is used, then null until the post or profile photo goes
+
+  @@index([userId, createdAt])
+  @@index([deleteAt])
+  @@map("media_uploads")
 }
 
 model Like {

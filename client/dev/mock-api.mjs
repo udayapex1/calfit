@@ -41,6 +41,8 @@ const db = {
   follows: [],
   blocks: [],
   cheers: new Set(),
+  posts: [],
+  comments: [],
   receipt: 0,
 };
 const user = (phone, name, username, dob = "1995-04-12") => {
@@ -347,7 +349,7 @@ const send = (m, t, by, over = {}) => {
     endDate: null,
     sentAt: iso(),
     viewedAt: null,
-    assignedBy: { userId: by.id, name: by.name },
+    assignedBy: { userId: by.id, name: by.name, avatarUrl: by.avatarUrl ?? null },
     m,
     copy: structuredClone(t),
     ...over,
@@ -631,6 +633,7 @@ const feeView = (f, full, mine) => {
           memberId: f.m.id,
           member: {
             name: who(f.m)?.name ?? f.m.typed,
+            avatarUrl: null,
             phone: f.m.phone,
             phoneMasked: mask(f.m.phone),
             status: f.m.status,
@@ -843,7 +846,7 @@ on("GET", "/auth/me", ({ me }) => ({
   email: me.email,
   // Set SMS=off to try the app as with OTP_PROVIDER=disabled on the backend.
   smsAvailable: process.env.SMS !== "off",
-  avatarUrl: null,
+  avatarUrl: me.avatarUrl ?? null,
   createdAt: me.createdAt,
   gyms: db.ms
     .filter(
@@ -2184,7 +2187,7 @@ on("GET", "/gyms/:gymId/leaderboard", ({ g, me, q }) => {
     .filter(({ u }) => u.privacy === "PUBLIC" || u.id === me.id)
     .sort((a, b) => b.l.weightKg - a.l.weightKg || b.l.reps - a.l.reps);
   const items = tops.map(({ u, l }) => ({
-    rank: 1 + tops.filter((t) => beats(t.l, l)).length, userId: u.id, name: u.name, username: u.username, isMe: u.id === me.id,
+    rank: 1 + tops.filter((t) => beats(t.l, l)).length, userId: u.id, name: u.name, username: u.username, avatarUrl: u.avatarUrl ?? null, isMe: u.id === me.id,
     weightKg: l.weightKg, reps: l.reps, performedOn: l.day, verified: l.status === "VERIFIED",
   }));
   return { exercise: q.get("exercise"), name: exName(q.get("exercise")), verifiedOnly: verified, items, me: items.find((i) => i.isMe) ?? null };
@@ -2193,7 +2196,7 @@ on("GET", "/gyms/:gymId/lift-requests", ({ g, me }) => ({
   items: db.lifts.filter((l) => l.gymId === g.id && l.status === "PENDING" && l.userId !== me.id).map((l) => {
     const { id, name, username } = db.users.find((u) => u.id === l.userId);
     const { status, canRequestVerification, ...view } = liftView(l);
-    return { ...view, requestedAt: iso(), user: { id, name, username } };
+    return { ...view, requestedAt: iso(), user: { id, name, username, avatarUrl: null } };
   }),
   nextCursor: null,
 }), staff);
@@ -2212,7 +2215,7 @@ let viewer = null; // set by every social route, for the block rule
 const hidden = (id) => !!viewer && db.blocks.some((b) => (b.from === viewer && b.to === id) || (b.from === id && b.to === viewer));
 const tie = (from, to) => db.follows.find((f) => f.from === from && f.to === to);
 const yes = (from, to) => tie(from, to)?.ok === true;
-const nameOf = (u) => ({ userId: u.id, name: u.name, username: u.username, avatarUrl: null });
+const nameOf = (u) => ({ userId: u.id, name: u.name, username: u.username, avatarUrl: u.avatarUrl ?? null });
 const personView = (me, u) => {
   const mine = tie(me.id, u.id), theirs = tie(u.id, me.id);
   return {
@@ -2224,8 +2227,13 @@ const gymsOf = (id) => db.ms.filter((m) => m.userId === id && m.status === "ACTI
 const sameGym = (a, b) => gymsOf(a).some((g) => gymsOf(b).includes(g));
 const shares = (u) => (u.sharing ??= { shareAchievements: true, shareCheckIns: false, isDiscoverable: false });
 const sees = (me, u) => u.id === me.id || u.privacy === "PUBLIC" || yes(me.id, u.id);
+const commentsOf = (id) => db.comments.filter((c) => c.postId === id && !hidden(c.userId));
+const writtenView = (me, x) => ({
+  postId: x.id, kind: "POST", createdAt: x.at, author: nameOf(db.users.find((u) => u.id === x.userId)), isMine: x.userId === me.id, caption: x.caption, photo: x.photo,
+  records: [], badge: null, gymName: null, likesCount: x.likes.size, commentsCount: commentsOf(x.id).length, likedByMe: x.likes.has(me.id),
+});
 const postsFor = (me, scope) =>
-  db.workouts.filter((x) => !x.hidden && x.loggedOn >= add(today(), -20)).flatMap((x) => {
+  [...db.posts.filter((x) => { const u = db.users.find((y) => y.id === x.userId); return !x.hidden && !hidden(u.id) && sees(me, u) && scope(u); }).map((x) => writtenView(me, x)), ...db.workouts.filter((x) => !x.hidden && x.loggedOn >= add(today(), -20)).flatMap((x) => {
     const u = db.users.find((y) => y.id === x.userId);
     if (!u.name || hidden(u.id) || !shares(u).shareAchievements || !sees(me, u) || !scope(u)) return [];
     const records = db.lifts.filter((l) => l.workoutId === x.workoutId && l.status !== "REJECTED").flatMap((l) => {
@@ -2235,10 +2243,10 @@ const postsFor = (me, scope) =>
     if (!records.length) return [];
     const likes = (x.likes ??= new Set());
     return [{
-      postId: x.workoutId, kind: "RECORD", createdAt: x.loggedOn === today() ? x.createdAt : `${x.loggedOn}T12:30:00.000Z`, author: nameOf(u), isMine: u.id === me.id,
-      records, badge: null, gymName: null, likesCount: likes.size, likedByMe: likes.has(me.id),
+      postId: x.workoutId, kind: "RECORD", createdAt: x.loggedOn === today() ? x.createdAt : `${x.loggedOn}T12:30:00.000Z`, author: nameOf(u), isMine: u.id === me.id, caption: null, photo: null,
+      records, badge: null, gymName: null, likesCount: likes.size, commentsCount: commentsOf(x.workoutId).length, likedByMe: likes.has(me.id),
     }];
-  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  })].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 const social = (method, path, fn) => on(method, path, (c) => { viewer = c.me.id; return fn(c); });
 social("GET", "/users/me/feed", ({ me, q }) => page(postsFor(me, (u) => (q.get("scope") === "gym" ? u.privacy === "PUBLIC" && sameGym(me.id, u.id) : u.id === me.id || yes(me.id, u.id))), q));
 social("GET", "/users/me/people/search", ({ me, q }) => {
@@ -2296,13 +2304,35 @@ social("PUT", "/people/:id/block", ({ me, p }) => { uid(p.id); unlink(me.id, p.i
 social("DELETE", "/people/:id/block", ({ me, p }) => { db.blocks = db.blocks.filter((b) => !(b.from === me.id && b.to === p.id)); });
 social("POST", "/people/:id/report", () => ({ received: true }));
 social("POST", "/posts/:id/report", () => ({ received: true }));
+const anyPost = (id) => find([...db.posts, ...db.workouts], (y) => (y.workoutId ?? y.id) === id && !y.hidden, "POST_NOT_FOUND");
+const photoOf = (req) => ({ url: `http://${req.headers.host}/mock-photo.svg`, width: 1200, height: 900 });
+social("POST", "/users/me/uploads", ({ req }) => ({ uploadUrl: `http://${req.headers.host}/mock-upload`, fields: { public_id: uuid() } }));
+social("PUT", "/users/me/photo", ({ me, req }) => ({ avatarUrl: (me.avatarUrl = photoOf(req).url) }));
+social("DELETE", "/users/me/photo", ({ me }) => ({ avatarUrl: (me.avatarUrl = null) }));
+social("POST", "/posts", ({ me, body, req }) => {
+  if (!body.caption && !body.photo) throw new Fail(400, "VALIDATION_FAILED");
+  const x = { id: body.id ?? uuid(), userId: me.id, at: iso(), caption: body.caption ?? null, photo: body.photo ? photoOf(req) : null, likes: new Set() };
+  db.posts.push(x);
+  return writtenView(me, x);
+});
+social("GET", "/posts/:id", ({ me, p }) => find(postsFor(me, () => true), (x) => x.postId === p.id, "POST_NOT_FOUND"));
+const commentView = (me, c) => ({ commentId: c.id, body: c.body, createdAt: c.at, author: nameOf(db.users.find((u) => u.id === c.userId)), isMine: c.userId === me.id, canDelete: c.userId === me.id || anyPost(c.postId).userId === me.id });
+social("GET", "/posts/:id/comments", ({ me, p, q }) => (anyPost(p.id), page(commentsOf(p.id).map((c) => commentView(me, c)), q)));
+social("POST", "/posts/:id/comments", ({ me, p, body }) => {
+  const x = anyPost(p.id), c = { id: uuid(), postId: p.id, userId: me.id, body: body.body.trim(), at: iso() };
+  db.comments.push(c);
+  if (x.userId !== me.id) note(db.users.find((u) => u.id === x.userId), "COMMENT", `${me.name} commented on your post`, c.body, { postId: p.id, userId: me.id, commentId: c.id });
+  return commentView(me, c);
+});
+social("DELETE", "/comments/:id", ({ me, p }) => { const c = find(db.comments, (x) => x.id === p.id, "COMMENT_NOT_FOUND"); if (!commentView(me, c).canDelete) throw new Fail(404, "COMMENT_NOT_FOUND"); db.comments = db.comments.filter((x) => x !== c); });
+social("POST", "/comments/:id/report", () => ({ received: true }));
 for (const [method, on] of [["PUT", true], ["DELETE", false]])
   social(method, "/posts/:id/like", ({ me, p }) => {
-    const x = find(db.workouts, (y) => y.workoutId === p.id, "POST_NOT_FOUND"), likes = (x.likes ??= new Set());
+    const x = anyPost(p.id), likes = (x.likes ??= new Set());
     likes[on ? "add" : "delete"](me.id);
     return { postId: p.id, likedByMe: on, likesCount: likes.size };
   });
-social("DELETE", "/posts/:id", ({ me, p }) => { find(db.workouts, (y) => y.workoutId === p.id && y.userId === me.id, "POST_NOT_FOUND").hidden = true; });
+social("DELETE", "/posts/:id", ({ me, p }) => { const x = anyPost(p.id); if (x.userId !== me.id) throw new Fail(404, "POST_NOT_FOUND"); x.hidden = true; });
 many.slice(0, 2).forEach((m, i) => db.follows.push({ from: mem.id, to: m.userId, ok: true }, ...(i ? [] : [{ from: m.userId, to: mem.id, ok: true }])));
 
 createServer(async (req, res) => {
@@ -2328,6 +2358,9 @@ createServer(async (req, res) => {
       })
       .end(text ? data : JSON.stringify(data));
   };
+  // The photo store: forgets what it gets and always shows the same picture.
+  if (url.pathname === "/mock-upload") return reply(200, { public_id: uuid(), version: 1, signature: "0".repeat(40), width: 1200, height: 900 });
+  if (url.pathname === "/mock-photo.svg") return res.writeHead(200, { ...cors, "Content-Type": "image/svg+xml" }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 9"><rect width="12" height="9" fill="#A9CAFF"/><circle cx="6" cy="4.5" r="2.6" fill="#FFBD59"/></svg>');
   try {
     const route = routes
       .filter((r) => r.method === req.method)
@@ -2339,6 +2372,7 @@ createServer(async (req, res) => {
       p: route.m.groups ?? {},
       q: url.searchParams,
       raw,
+      req,
       body:
         /json/.test(req.headers["content-type"] ?? "") && raw
           ? JSON.parse(raw)

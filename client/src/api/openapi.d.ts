@@ -1468,6 +1468,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get permission to upload a photo
+         * @description Send a multipart POST to uploadUrl with every field as given, plus the photo as "file" (jpg, png or webp, up to 10 MB). Then send public_id, version, signature, width and height of the answer along with the post or profile photo, within 20 hours. The permission is valid for one hour and one photo. An unused photo is deleted after a day.
+         */
+        post: operations["MediaController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set my profile photo
+         * @description The photo before it is deleted.
+         */
+        put: operations["MediaController_set"];
+        post?: never;
+        /** Remove my profile photo */
+        delete: operations["MediaController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/feed": {
         parameters: {
             query?: never;
@@ -1779,6 +1820,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write a post
+         * @description A caption (up to 500 characters), a photo, or both. For a photo, first POST /users/me/uploads. Followers see it, and for a public profile also the people of my gyms. Send an "id" (UUID made by the app) to make a repeated request safe.
+         */
+        post: operations["FeedController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One post */
+        get: operations["FeedController_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete my post
+         * @description Its photo goes too. The workout, badge or check-in it was about stays.
+         */
+        delete: operations["FeedController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/posts/{postId}/like": {
         parameters: {
             query?: never;
@@ -1797,26 +1879,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/posts/{postId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete my post
-         * @description The workout, badge or check-in it was about stays.
-         */
-        delete: operations["FeedController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/posts/{postId}/report": {
         parameters: {
             query?: never;
@@ -1828,6 +1890,64 @@ export interface paths {
         put?: never;
         /** Report a post to CALFIT */
         post: operations["FeedController_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/{postId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments on a post, oldest first */
+        get: operations["FeedController_comments"];
+        put?: never;
+        /**
+         * Comment on a post
+         * @description Up to 300 characters.
+         */
+        post: operations["FeedController_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment
+         * @description My own, or any on my post.
+         */
+        delete: operations["FeedController_removeComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{commentId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a comment to CALFIT */
+        post: operations["FeedController_reportComment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2191,7 +2311,7 @@ export interface paths {
         head?: never;
         /**
          * Answer a report
-         * @description Closes every open report about the same thing. SUSPEND_USER on a post also removes the post.
+         * @description Closes every open report about the same thing. SUSPEND_USER on a post or comment also removes it. A removed photo is deleted.
          */
         patch: operations["AdminController_resolveReport"];
         trace?: never;
@@ -6072,6 +6192,98 @@ export interface operations {
             };
         };
     };
+    MediaController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    purpose: "POST" | "AVATAR";
+                };
+            };
+        };
+        responses: {
+            /** @description { uploadUrl, fields } */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_PHOTOS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHOTOS_NOT_AVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    publicId: string;
+                    version: number;
+                    signature: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        };
+        responses: {
+            /** @description { avatarUrl } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHOTO_NOT_USABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { avatarUrl: null } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MySocialController_feed: {
         parameters: {
             query?: {
@@ -6629,26 +6841,59 @@ export interface operations {
             };
         };
     };
-    FeedController_like: {
+    FeedController_create: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                postId: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    id?: string;
+                    caption?: string;
+                    photo?: {
+                        publicId: string;
+                        version: number;
+                        signature: string;
+                        width: number;
+                        height: number;
+                    };
+                };
+            };
+        };
         responses: {
-            /** @description { postId, likedByMe, likesCount } */
-            200: {
+            /** @description Post */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description POST_NOT_FOUND: gone, or not mine to see */
-            404: {
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SOCIAL_ADULTS_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHOTO_NOT_USABLE or POST_ID_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_POSTS */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6656,7 +6901,7 @@ export interface operations {
             };
         };
     };
-    FeedController_unlike: {
+    FeedController_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -6667,7 +6912,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description { postId, likedByMe, likesCount } */
+            /** @description Post */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6701,7 +6946,61 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description POST_NOT_FOUND: gone, or not mine to see */
+            /** @description POST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FeedController_like: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { postId, likedByMe, likesCount } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description POST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FeedController_unlike: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { postId, likedByMe, likesCount } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description POST_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6736,7 +7035,153 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description POST_NOT_FOUND: gone, or not mine to see */
+            /** @description POST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_REPORTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FeedController_comments: {
+        parameters: {
+            query?: {
+                cursor?: unknown;
+                limit?: unknown;
+            };
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { items: Comment[], nextCursor } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description POST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FeedController_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Comment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SOCIAL_ADULTS_ONLY */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description POST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_COMMENTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FeedController_removeComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FeedController_reportComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "SPAM" | "INAPPROPRIATE" | "HARASSMENT" | "FAKE_ACCOUNT" | "OTHER";
+                    details?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description { received: true } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMENT_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7499,7 +7944,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    action: "DISMISS" | "REMOVE_POST" | "SUSPEND_USER";
+                    action: "DISMISS" | "REMOVE_POST" | "REMOVE_COMMENT" | "SUSPEND_USER";
                     note?: string;
                 };
             };
@@ -7512,7 +7957,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description REPORT_ALREADY_RESOLVED or REPORT_IS_NOT_ABOUT_A_POST */
+            /** @description REPORT_ALREADY_RESOLVED or REPORT_ACTION_DOES_NOT_FIT */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -60,6 +60,15 @@ const envObjectSchema = z
     // Unset: notifications are stored in-app only and nothing is pushed.
     EXPO_ACCESS_TOKEN: blankAsUnset(z.string().trim().min(1)),
 
+    // --- Photos (Cloudinary) ---
+    // All three are needed. Without them everything works except photos: posts are text only.
+    CLOUDINARY_CLOUD_NAME: blankAsUnset(z.string().trim().regex(/^[A-Za-z0-9_-]+$/, 'CLOUDINARY_CLOUD_NAME is the name only, not a URL')),
+    CLOUDINARY_API_KEY: blankAsUnset(z.string().trim().min(1)),
+    CLOUDINARY_API_SECRET: blankAsUnset(z.string().trim().min(1)),
+    // Only to point tests at a stand-in.
+    CLOUDINARY_API_URL: z.url().default('https://api.cloudinary.com'),
+    CLOUDINARY_DELIVERY_URL: z.url().default('https://res.cloudinary.com'),
+
     // --- WhatsApp ---
     // disabled: nothing is ever sent. console: development and tests only; logs one masked line instead of sending.
     // Real providers are added here when one is chosen.

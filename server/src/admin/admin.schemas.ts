@@ -36,7 +36,7 @@ export const listReportsSchema = z.object({
 export type ListReportsQuery = z.infer<typeof listReportsSchema>;
 
 export const resolveReportSchema = z.strictObject({
-  action: z.enum(['DISMISS', 'REMOVE_POST', 'SUSPEND_USER']),
+  action: z.enum(['DISMISS', 'REMOVE_POST', 'REMOVE_COMMENT', 'SUSPEND_USER']),
   note: z.string().trim().min(3).max(200).optional(),
 });
 export type ResolveReportDto = z.infer<typeof resolveReportSchema>;

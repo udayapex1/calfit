@@ -179,6 +179,15 @@ Answers 404 unless `ADMIN_API_KEY` is configured. Send the key in the `x-admin-a
 | DELETE | `/posts/:postId/like` | Take a like back |
 | DELETE | `/posts/:postId` | Delete my post |
 | POST | `/posts/:postId/report` | Report a post |
+| POST | `/users/me/uploads` | Permission to upload a photo |
+| POST | `/posts` | Write a post |
+| GET | `/posts/:postId` | One post |
+| GET | `/posts/:postId/comments` | Comments on a post |
+| POST | `/posts/:postId/comments` | Comment on a post |
+| DELETE | `/comments/:commentId` | Delete a comment |
+| POST | `/comments/:commentId/report` | Report a comment |
+| PUT | `/users/me/photo` | Set my profile photo |
+| DELETE | `/users/me/photo` | Remove my profile photo |
 
 ## Dashboard, broadcasts, and imports
 

@@ -84,11 +84,12 @@ export class AccountDeletionService {
         await tx.cheer.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
         // What others were told about this person carries the name.
         await tx.notification.deleteMany({
-          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'CHEER'] }, data: { path: ['userId'], equals: userId } },
+          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'COMMENT', 'CHEER'] }, data: { path: ['userId'], equals: userId } },
         });
         await tx.mute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } });
         await tx.comment.deleteMany({ where: { authorId: userId } });
         await tx.post.deleteMany({ where: { authorId: userId } });
+        await tx.mediaUpload.updateMany({ where: { userId }, data: { deleteAt: now } }); // the hourly cleanup deletes the photos
         if (user.phone) await tx.otpRequest.deleteMany({ where: { phone: user.phone } });
 
         // Proof that consent was given and has ended stays, without the address it came from.
@@ -110,6 +111,7 @@ export class AccountDeletionService {
             username: null,
             name: DELETED_ACCOUNT_NAME, // what the gym sees next to old fees and check-ins
             avatarUrl: null,
+            avatarPublicId: null,
             bio: null,
             dateOfBirth: null,
             profileCompletedAt: null,

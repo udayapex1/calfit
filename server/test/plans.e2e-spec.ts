@@ -370,7 +370,7 @@ describe('my plans', () => {
     await send(t1.person.token, gym.id, aId, { workoutTemplateId: w.templateId });
     expect((await api('DELETE', `/gyms/${gym.id}/trainers/${t1.trainerId}`, { token: owner.token })).status).toBe(204);
     const mine = await api('GET', '/users/me/plans', { token: a.token });
-    expect(mine.json.items).toEqual([expect.objectContaining({ assignedBy: { userId: t1.person.id, name: 'User rmt' } })]);
+    expect(mine.json.items).toEqual([expect.objectContaining({ assignedBy: { userId: t1.person.id, name: 'User rmt', avatarUrl: null } })]);
     expect((await api('GET', `/gyms/${gym.id}/workout-templates/${w.templateId}`, { token: owner.token })).json.createdBy.userId).toBe(t1.person.id);
   });
 });

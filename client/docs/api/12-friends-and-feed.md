@@ -1,8 +1,8 @@
 # Friends and the activity feed
 
-Following people, the activity feed, likes, cheers, blocking and reporting. General rules, tokens and the error format are in [README.md](README.md).
+Following people, the activity feed, written posts with photos, comments, likes, cheers, blocking and reporting. General rules, tokens and the error format are in [README.md](README.md).
 
-Posts are made by the server: when a workout sets a record (logged at most 7 days back), when a badge is earned, and on a check-in if the person shares those. They go when the workout, badge or check-in goes.
+People write posts themselves, with or without a photo. The server makes the others: when a workout sets a record (logged at most 7 days back), when a badge is earned, and on a check-in if the person shares those. Those go when the workout, badge or check-in goes.
 
 `PERSON_NOT_FOUND` (404) is the answer for someone who does not exist, is under 18, or is blocked in either direction. `POST_NOT_FOUND` (404) is the answer for a post that is gone or not visible to you. The examples were captured on 20 December 2026 with test data.
 
@@ -31,14 +31,23 @@ Posts are made by the server: when a workout sets a record (logged at most 7 day
 | `DELETE /posts/{postId}/like` | Take a like back | Signed in |
 | `DELETE /posts/{postId}` | Delete my post | Author |
 | `POST /posts/{postId}/report` | Report a post | Signed in |
+| `POST /users/me/uploads` | Permission to upload a photo | Signed in |
+| `POST /posts` | Write a post | Signed in, 18 or over |
+| `GET /posts/{postId}` | One post | Signed in |
+| `GET /posts/{postId}/comments` | Comments on a post | Signed in |
+| `POST /posts/{postId}/comments` | Comment on a post | Signed in, 18 or over |
+| `DELETE /comments/{commentId}` | Delete a comment | Its author, or the author of the post |
+| `POST /comments/{commentId}/report` | Report a comment | Signed in |
+| `PUT /users/me/photo` | Set my profile photo | Signed in |
+| `DELETE /users/me/photo` | Remove my profile photo | Signed in |
 
 ## GET /users/me/feed: Activity feed
 
-`scope=following` (default): my own posts, records and badges of people I follow, and check-ins of friends who share them. `scope=gym`: new records of people with a public profile in my gyms. A friend is someone I follow who follows me back.
+`scope=following` (default): my own posts, and posts, records and badges of people I follow, and check-ins of friends who share them. `scope=gym`: written posts and new records of people with a public profile in my gyms. A friend is someone I follow who follows me back.
 
 Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer items than asked for; only `nextCursor: null` means the end.
 
-`kind` is `RECORD` (`records` has the lifts), `BADGE` (`badge`) or `CHECK_IN` (`gymName`). `previousKg` is the weight of the record before, or null for a first record. A record that the gym declined leaves the feed. Errors: `VALIDATION_FAILED` (400).
+`kind` is `POST` (`caption`, `photo` or both), `RECORD` (`records` has the lifts), `BADGE` (`badge`) or `CHECK_IN` (`gymName`). `previousKg` is the weight of the record before, or null for a first record. A record that the gym declined leaves the feed. Errors: `VALIDATION_FAILED` (400).
 
 **Success response** `200 OK`
 
@@ -56,6 +65,8 @@ Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer item
         "avatarUrl": null
       },
       "isMine": false,
+      "caption": null,
+      "photo": null,
       "records": [
         {
           "exercise": "SQUAT",
@@ -70,6 +81,7 @@ Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer item
       "badge": null,
       "gymName": null,
       "likesCount": 0,
+      "commentsCount": 0,
       "likedByMe": false
     }
   ],
@@ -297,6 +309,8 @@ The posts that I may see, newest first. Query: `limit`, `cursor`.
         "avatarUrl": null
       },
       "isMine": false,
+      "caption": null,
+      "photo": null,
       "records": [
         {
           "exercise": "SQUAT",
@@ -311,6 +325,7 @@ The posts that I may see, newest first. Query: `limit`, `cursor`.
       "badge": null,
       "gymName": null,
       "likesCount": 0,
+      "commentsCount": 0,
       "likedByMe": false
     }
   ],
@@ -551,7 +566,7 @@ Repeating it changes nothing. The author is told in the app, without a push.
 
 ## DELETE /posts/{postId}: Delete my post
 
-The workout, badge or check-in stays.
+The comments and the photo go with it. For posts made by the server, the workout, badge or check-in stays.
 
 **Success response** `204 No Content`, no body.
 
@@ -573,5 +588,233 @@ Same body as for a person.
 ```json
 {
   "received": true
+}
+```
+
+## POST /users/me/uploads: Permission to upload a photo
+
+`purpose` is `POST` or `AVATAR`. Send a multipart `POST` to `uploadUrl` with every field as given, plus the photo as `file` (JPG, PNG or WebP, up to 10 MB; scale it down first). That request goes to Cloudinary and carries no token. From its answer, send `public_id`, `version`, `signature`, `width` and `height` with the post or profile photo as shown there. The permission is valid for one hour and one photo. A photo that is not used within a day is deleted. Errors: `TOO_MANY_PHOTOS` (429), `PHOTOS_NOT_AVAILABLE` (503) when the server has no Cloudinary account.
+
+**Request body**
+
+```json
+{
+  "purpose": "POST"
+}
+```
+
+**Success response** `201 Created`
+
+```json
+{
+  "uploadUrl": "https://api.cloudinary.com/v1_1/example/image/upload",
+  "fields": {
+    "allowed_formats": "jpg,png,webp",
+    "overwrite": "false",
+    "public_id": "calfit/posts/10bd380f-3c0e-41b0-b354-29c3f2427b1c",
+    "timestamp": "1797779246",
+    "transformation": "c_limit,h_1600,w_1600",
+    "api_key": "123456789012345",
+    "signature": "f8a66d1460a480e26b2366f9cd1a7659592ef85a"
+  }
+}
+```
+
+## POST /posts: Write a post
+
+`caption` (up to 500 characters), `photo`, or both. `id` is an optional UUID made by the app: sending the same id again returns the post that was saved, so a retry never posts twice. Followers see it, and if the profile is public so do people at the same gyms and anyone who opens the profile. At most 20 a day. Errors: `VALIDATION_FAILED` (400), `PHOTO_NOT_USABLE` (409) when the photo was not uploaded by this person for a post or was used before, `POST_ID_TAKEN` (409), `TOO_MANY_POSTS` (429).
+
+**Request body**
+
+```json
+{
+  "id": "251718ea-328e-4420-a65a-76bb236ec3da",
+  "caption": "Leg day done",
+  "photo": {
+    "publicId": "calfit/posts/10bd380f-3c0e-41b0-b354-29c3f2427b1c",
+    "version": 1700000000,
+    "signature": "a8b4fc341ec3f9a0116627f043643a742901e708",
+    "width": 3000,
+    "height": 4000
+  }
+}
+```
+
+**Success response** `201 Created`
+
+```json
+{
+  "postId": "251718ea-328e-4420-a65a-76bb236ec3da",
+  "kind": "POST",
+  "createdAt": "2026-12-20T15:07:26.846Z",
+  "author": {
+    "userId": "7ad20278-ddb2-4cda-bee7-892cc6af251d",
+    "name": "Aman Gupta",
+    "username": "p1aman",
+    "avatarUrl": "https://res.cloudinary.com/example/image/upload/c_fill,g_auto,w_256,h_256,f_auto,q_auto/v1700000000/calfit/avatars/03a9dda1-43a9-420c-95c4-38181045b70f"
+  },
+  "isMine": true,
+  "caption": "Leg day done",
+  "photo": {
+    "url": "https://res.cloudinary.com/example/image/upload/c_limit,w_1080,f_auto,q_auto/v1700000000/calfit/posts/10bd380f-3c0e-41b0-b354-29c3f2427b1c",
+    "width": 3000,
+    "height": 4000
+  },
+  "records": [],
+  "badge": null,
+  "gymName": null,
+  "likesCount": 0,
+  "commentsCount": 0,
+  "likedByMe": false
+}
+```
+
+## GET /posts/{postId}: One post
+
+The same shape as in the feed. Errors: `POST_NOT_FOUND` (404).
+
+**Success response** `200 OK`
+
+```json
+{
+  "postId": "251718ea-328e-4420-a65a-76bb236ec3da",
+  "kind": "POST",
+  "createdAt": "2026-12-20T15:07:26.846Z",
+  "author": {
+    "userId": "7ad20278-ddb2-4cda-bee7-892cc6af251d",
+    "name": "Aman Gupta",
+    "username": "p1aman",
+    "avatarUrl": "https://res.cloudinary.com/example/image/upload/c_fill,g_auto,w_256,h_256,f_auto,q_auto/v1700000000/calfit/avatars/03a9dda1-43a9-420c-95c4-38181045b70f"
+  },
+  "isMine": false,
+  "caption": "Leg day done",
+  "photo": {
+    "url": "https://res.cloudinary.com/example/image/upload/c_limit,w_1080,f_auto,q_auto/v1700000000/calfit/posts/10bd380f-3c0e-41b0-b354-29c3f2427b1c",
+    "width": 3000,
+    "height": 4000
+  },
+  "records": [],
+  "badge": null,
+  "gymName": null,
+  "likesCount": 0,
+  "commentsCount": 0,
+  "likedByMe": false
+}
+```
+
+## GET /posts/{postId}/comments: Comments on a post
+
+Oldest first. Comments of people who are blocked in either direction are left out, here and in `commentsCount`. `canDelete` is true for my own comments and for every comment on my own post. Query: `limit` (1-50, default 20), `cursor`.
+
+**Success response** `200 OK`
+
+```json
+{
+  "items": [
+    {
+      "commentId": "8d1903dc-1415-4204-b935-ba0b71f56f3c",
+      "body": "Looks great!",
+      "createdAt": "2026-12-20T15:07:26.895Z",
+      "author": {
+        "userId": "46d4fb10-94d7-4c07-aedb-6c0b6c3449fc",
+        "name": "Priya Sharma",
+        "username": "p1priya",
+        "avatarUrl": null
+      },
+      "isMine": true,
+      "canDelete": true
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+## POST /posts/{postId}/comments: Comment on a post
+
+`body` is 1 to 300 characters. The author of the post gets a notification, with a push at most once an hour for each post. At most 200 a day. Errors: `VALIDATION_FAILED` (400), `POST_NOT_FOUND` (404), `TOO_MANY_COMMENTS` (429).
+
+**Request body**
+
+```json
+{
+  "body": "Looks great!"
+}
+```
+
+**Success response** `201 Created`
+
+```json
+{
+  "commentId": "8d1903dc-1415-4204-b935-ba0b71f56f3c",
+  "body": "Looks great!",
+  "createdAt": "2026-12-20T15:07:26.895Z",
+  "author": {
+    "userId": "46d4fb10-94d7-4c07-aedb-6c0b6c3449fc",
+    "name": "Priya Sharma",
+    "username": "p1priya",
+    "avatarUrl": null
+  },
+  "isMine": true,
+  "canDelete": true
+}
+```
+
+## DELETE /comments/{commentId}: Delete a comment
+
+Errors: `COMMENT_NOT_FOUND` (404).
+
+**Success response** `204 No Content`, no body.
+
+## POST /comments/{commentId}/report: Report a comment
+
+Same body as for a person. Errors: `COMMENT_NOT_FOUND` (404).
+
+**Request body**
+
+```json
+{
+  "reason": "HARASSMENT"
+}
+```
+
+**Success response** `200 OK`
+
+```json
+{
+  "received": true
+}
+```
+
+## PUT /users/me/photo: Set my profile photo
+
+A photo uploaded with the purpose `AVATAR`. The photo before it is deleted. Errors: `PHOTO_NOT_USABLE` (409).
+
+**Request body**
+
+```json
+{
+  "publicId": "calfit/avatars/02f65179-a2c5-4ca0-8c13-69255fdb5d7c",
+  "version": 1700000000,
+  "signature": "467293a8fb283095a6ee0ce381d39be933d604ac",
+  "width": 3000,
+  "height": 4000
+}
+```
+
+**Success response** `200 OK`
+
+```json
+{
+  "avatarUrl": "https://res.cloudinary.com/example/image/upload/c_fill,g_auto,w_256,h_256,f_auto,q_auto/v1700000000/calfit/avatars/02f65179-a2c5-4ca0-8c13-69255fdb5d7c"
+}
+```
+
+## DELETE /users/me/photo: Remove my profile photo
+
+**Success response** `200 OK`
+
+```json
+{
+  "avatarUrl": null
 }
 ```

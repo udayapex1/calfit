@@ -26,7 +26,7 @@ export const SearchField = ({ value, onChange }: { value: string; onChange: (v: 
   <Field label="Search" value={value} onChangeText={onChange} placeholder="Name or phone number" maxLength={60} autoCorrect={false} returnKeyType="search" right={<Search size={20} color={color.mute} />} />
 )
 export const MemberRow = ({ member: m, onPress, disabled }: { member: Member; onPress: () => void; disabled?: boolean }) => (
-  <Row left={<Avatar name={m.name} />} title={m.name ?? 'Member'} sub={phoneOf(m)} disabled={disabled} right={m.status === 'ACTIVE' ? undefined : <Tag {...MEMBER_STATUS[m.status]} />} onPress={onPress} />
+  <Row left={<Avatar name={m.name} url={m.avatarUrl} />} title={m.name ?? 'Member'} sub={phoneOf(m)} disabled={disabled} right={m.status === 'ACTIVE' ? undefined : <Tag {...MEMBER_STATUS[m.status]} />} onPress={onPress} />
 )
 
 /** Pick one active member by name or phone. */

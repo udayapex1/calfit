@@ -17,6 +17,7 @@ interface Ranked {
   userId: string;
   name: string | null;
   username: string | null;
+  avatarUrl: string | null;
   weightKg: Prisma.Decimal;
   reps: number;
   performedOn: Date;
@@ -57,7 +58,7 @@ export class GymLiftsService {
                ROW_NUMBER() OVER (ORDER BY b."weightKg" DESC, b."reps" DESC, b."performedOn", b."userId") AS "place"
         FROM best b
       )
-      SELECT r.*, u."name", u."username" FROM ranked r JOIN "users" u ON u."id" = r."userId"
+      SELECT r.*, u."name", u."username", u."avatarUrl" FROM ranked r JOIN "users" u ON u."id" = r."userId"
       WHERE r."place" <= ${LEADERBOARD_SIZE} OR r."userId" = ${userId}::uuid
       ORDER BY r."place"`;
     const items = rows.map((r) => ({
@@ -65,6 +66,7 @@ export class GymLiftsService {
       userId: r.userId,
       name: r.name,
       username: r.username,
+      avatarUrl: r.avatarUrl,
       isMe: r.userId === userId,
       weightKg: Number(r.weightKg),
       reps: r.reps,
@@ -92,7 +94,7 @@ export class GymLiftsService {
       },
       orderBy: [{ verificationRequestedAt: 'asc' }, { id: 'asc' }],
       take: REVIEW_QUEUE_SIZE,
-      include: { user: { select: { id: true, name: true, username: true } } },
+      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } },
     });
     return {
       items: rows.map((l) => ({

@@ -41,7 +41,7 @@ export default function MemberScreen() {
           return <>
             <Card tone="lav" style={{ gap: 14, borderRadius: 32 }}>
               <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-                <Avatar name={m.name} size={64} ring />
+                <Avatar name={m.name} url={m.avatarUrl} size={64} ring />
                 <View style={{ flex: 1, gap: 4 }}><Text v="heading">{m.name ?? 'Member'}</Text><Text v="small" c={color.inkSoft}>{phoneOf(m)}</Text></View>
                 <Tag {...MEMBER_STATUS[m.status]} />
               </View>

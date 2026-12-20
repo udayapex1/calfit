@@ -21,7 +21,7 @@ const fee = (over: Partial<FeeRowInput> = {}): FeeRowInput => ({
     status: 'ACTIVE',
     invitedName: null,
     invitedPhone: null,
-    user: { name: 'Asha Rao', phone: '+919876543210' },
+    user: { name: 'Asha Rao', phone: '+919876543210', avatarUrl: null },
   },
   ...over,
 });
@@ -42,7 +42,7 @@ describe('toFeeItem', () => {
     expect(toFeeItem(fee(), TODAY)).toEqual({
       feeId: 'fee-1',
       memberId: 'member-1',
-      member: { name: 'Asha Rao', phone: '+919876543210', phoneMasked: '+91******3210', status: 'ACTIVE' },
+      member: { name: 'Asha Rao', avatarUrl: null, phone: '+919876543210', phoneMasked: '+91******3210', status: 'ACTIVE' },
       plan: { planId: 'plan-1', name: 'Monthly' },
       periodStart: '2026-11-04',
       periodEnd: '2026-12-03',
@@ -76,10 +76,10 @@ describe('toFeeItem', () => {
       fee({ gymMember: { status: 'INVITED', invitedName: 'Ravi', invitedPhone: '+919000000001', user: null } }),
       TODAY,
     );
-    expect(invited.member).toEqual({ name: 'Ravi', phone: '+919000000001', phoneMasked: '+91******0001', status: 'INVITED' });
+    expect(invited.member).toEqual({ name: 'Ravi', avatarUrl: null, phone: '+919000000001', phoneMasked: '+91******0001', status: 'INVITED' });
 
     const removed = toFeeItem(
-      fee({ gymMember: { status: 'REMOVED', invitedName: null, invitedPhone: null, user: { name: 'Gary', phone: '+919876543210' } } }),
+      fee({ gymMember: { status: 'REMOVED', invitedName: null, invitedPhone: null, user: { name: 'Gary', phone: '+919876543210', avatarUrl: null } } }),
       TODAY,
     );
     expect(removed.member.phone).toBeNull();

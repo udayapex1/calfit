@@ -8,6 +8,9 @@ export const personNotFound = (): NotFoundException =>
 export const postNotFound = (): NotFoundException =>
   new NotFoundException({ code: 'POST_NOT_FOUND', message: 'This post is no longer available.' });
 
+export const commentNotFound = (): NotFoundException =>
+  new NotFoundException({ code: 'COMMENT_NOT_FOUND', message: 'This comment is no longer there.' });
+
 export const followRequestNotFound = (): NotFoundException =>
   new NotFoundException({ code: 'FOLLOW_REQUEST_NOT_FOUND', message: 'This request is no longer there.' });
 

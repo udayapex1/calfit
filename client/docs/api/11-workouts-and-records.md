@@ -461,7 +461,8 @@ Oldest first, at most 100, without your own. `nextCursor` is always null: the li
       "user": {
         "id": "470bec23-a04c-4b41-903b-9b2b36c92e71",
         "name": "Priya Sharma",
-        "username": "p1priya"
+        "username": "p1priya",
+        "avatarUrl": null
       }
     }
   ],
@@ -507,6 +508,7 @@ Query: `exercise` (required) and `verified=true` for verified lifts only. Shows 
       "userId": "470bec23-a04c-4b41-903b-9b2b36c92e71",
       "name": "Priya Sharma",
       "username": "p1priya",
+      "avatarUrl": null,
       "isMe": true,
       "weightKg": 80,
       "reps": 5,
@@ -519,6 +521,7 @@ Query: `exercise` (required) and `verified=true` for verified lifts only. Shows 
     "userId": "470bec23-a04c-4b41-903b-9b2b36c92e71",
     "name": "Priya Sharma",
     "username": "p1priya",
+    "avatarUrl": null,
     "isMe": true,
     "weightKg": 80,
     "reps": 5,

@@ -1,71 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { toDateOnly } from '../common/profile/age.js';
 import { isUuid } from '../common/uuid.js';
 import { issuesToException } from '../common/validation/validation-pipe.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { MediaService } from '../media/media.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { exerciseName } from '../workouts/workouts.constants.js';
-import type { PostedRecord } from './post-writer.service.js';
+import { postSelect, toPost } from './post-view.js';
 import { noticeSince } from './people.service.js';
 import { postNotFound } from './social-errors.js';
 import type { FeedQuery, PageQuery } from './social.schemas.js';
 import { followingFeed, gymFeed, visiblePosts } from './visibility.js';
-
-const postSelect = (me: string) =>
-  ({
-    id: true,
-    kind: true,
-    createdAt: true,
-    records: true,
-    author: { select: { id: true, name: true, username: true, avatarUrl: true } },
-    gym: { select: { name: true } },
-    workout: { select: { lifts: { select: { id: true, exercise: true, weightKg: true, reps: true, performedOn: true, status: true } } } },
-    badge: { select: { badge: { select: { code: true, name: true, streakThreshold: true } } } },
-    likes: { where: { userId: me }, select: { userId: true } },
-    _count: { select: { likes: { where: { user: { status: 'ACTIVE' } } } } },
-  }) satisfies Prisma.PostSelect;
-
-type PostRow = Prisma.PostGetPayload<{ select: ReturnType<typeof postSelect> }>;
-
-function toPost(me: string, p: PostRow) {
-  const lifts = new Map((p.workout?.lifts ?? []).map((l) => [l.id, l] as const));
-  const records = ((p.records ?? []) as unknown as PostedRecord[]).flatMap(({ liftId, previousKg }) => {
-    const lift = lifts.get(liftId);
-    if (!lift || lift.status === 'REJECTED') return [];
-    return [
-      {
-        exercise: lift.exercise,
-        name: exerciseName(lift.exercise),
-        weightKg: Number(lift.weightKg),
-        reps: lift.reps,
-        performedOn: toDateOnly(lift.performedOn),
-        verified: lift.status === 'VERIFIED',
-        previousKg,
-      },
-    ];
-  });
-  const badge = p.badge?.badge;
-  return {
-    postId: p.id,
-    kind: p.kind as 'RECORD' | 'BADGE' | 'CHECK_IN',
-    createdAt: p.createdAt,
-    author: { userId: p.author.id, name: p.author.name, username: p.author.username, avatarUrl: p.author.avatarUrl },
-    isMine: p.author.id === me,
-    records,
-    badge: badge ? { code: badge.code, name: badge.name, threshold: badge.streakThreshold } : null,
-    gymName: p.gym?.name ?? null, // only a check-in names the gym, and only friends see those
-    likesCount: p._count.likes,
-    likedByMe: p.likes.length > 0,
-  };
-}
-export type PostView = ReturnType<typeof toPost>;
 
 @Injectable()
 export class FeedService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly media: MediaService,
   ) {}
 
   feed(me: string, query: FeedQuery) {
@@ -75,6 +26,16 @@ export class FeedService {
   // The posts of one person that I may see. An unknown person simply has none.
   ofPerson(me: string, userId: string, query: PageQuery) {
     return this.page(me, { AND: [visiblePosts(me), { authorId: userId }] }, query);
+  }
+
+  // One post, for a tapped notification.
+  async get(me: string, postId: string) {
+    const row = isUuid(postId)
+      ? await this.prisma.post.findFirst({ where: { AND: [visiblePosts(me), { id: postId }] }, select: postSelect(me) })
+      : null;
+    const post = row && toPost(me, row);
+    if (!post || (post.kind === 'RECORD' && post.records.length === 0)) throw postNotFound();
+    return post;
   }
 
   async like(me: string, postId: string, on: boolean) {
@@ -92,11 +53,17 @@ export class FeedService {
     return { postId, likedByMe: on, likesCount };
   }
 
+  // The photo goes with it.
   async remove(me: string, postId: string): Promise<void> {
     const gone = isUuid(postId)
-      ? await this.prisma.post.updateMany({ where: { id: postId, authorId: me, deletedAt: null }, data: { deletedAt: new Date() } })
-      : { count: 0 };
-    if (gone.count === 0) throw postNotFound();
+      ? await this.prisma.$transaction(async (tx) => {
+          const done = await tx.post.updateMany({ where: { id: postId, authorId: me, deletedAt: null }, data: { deletedAt: new Date() } });
+          if (done.count === 1) await this.media.releasePost(tx, postId);
+          return done.count;
+        })
+      : 0;
+    if (gone === 0) throw postNotFound();
+    this.media.cleanSoon();
   }
 
   private async page(me: string, where: Prisma.PostWhereInput, { limit, cursor }: PageQuery) {
@@ -134,7 +101,7 @@ export class FeedService {
     if (told) return;
     const who = await this.prisma.user.findUnique({ where: { id: me }, select: { name: true } });
     await this.notifications.dispatch(
-      [{ userId: authorId, type: 'LIKE', title: `${who?.name ?? 'Someone'} likes your post`, body: 'Tap to see your activity.', data: { postId, userId: me } }],
+      [{ userId: authorId, type: 'LIKE', title: `${who?.name ?? 'Someone'} likes your post`, body: 'Tap to see it.', data: { postId, userId: me } }],
       { push: false },
     );
   }

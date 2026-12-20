@@ -31,7 +31,7 @@ export interface FeeRowInput {
     status: string;
     invitedName: string | null;
     invitedPhone: string | null;
-    user: { name: string | null; phone: string | null } | null;
+    user: { name: string | null; phone: string | null; avatarUrl: string | null } | null;
   };
 }
 
@@ -67,6 +67,7 @@ export interface FeeCore {
 
 export interface FeeMemberRef {
   name: string | null;
+  avatarUrl: string | null;
   phone: string | null; // full number only for ACTIVE and INVITED members, as in the member list
   phoneMasked: string | null;
   status: string;
@@ -139,6 +140,7 @@ export function toMemberRef(member: FeeRowInput['gymMember']): FeeMemberRef {
   const rawPhone = member.user?.phone ?? member.invitedPhone;
   return {
     name: member.user?.name ?? member.invitedName,
+    avatarUrl: member.user?.avatarUrl ?? null,
     phone: rawPhone && FULL_PHONE_STATUSES.has(member.status) ? rawPhone : null,
     phoneMasked: rawPhone ? maskPhone(rawPhone) : null,
     status: member.status,

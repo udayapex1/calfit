@@ -5,6 +5,8 @@ export { ALLOWED_TEST_DATABASES };
 // Test-only secrets. They never leave the test process.
 export const E2E_JWT_SECRET = 'e2e-jwt-secret-' + 'j'.repeat(32);
 export const E2E_ADMIN_API_KEY = 'e2e-admin-key-' + 'a'.repeat(32);
+export const E2E_CLOUDINARY_SECRET = 'e2e-cloudinary-secret';
+export const E2E_CLOUDINARY_PORT = 55488;
 export const E2E_OTP_PEPPER = 'e2e-otp-pepper-' + 'p'.repeat(32);
 
 // Verifies TEST_DATABASE_URL, then points the whole app at it. Variables set here win over .env.
@@ -36,6 +38,11 @@ export function configureE2eEnvironment(): string {
     // Blank means unset: e2e runs never push to real devices, even if the developer's .env has a token.
     EXPO_ACCESS_TOKEN: '',
     ADMIN_API_KEY: E2E_ADMIN_API_KEY,
+    // Never the developer's own Cloudinary account: a stand-in on this computer (test/photos-and-comments.e2e-spec.ts starts it).
+    CLOUDINARY_CLOUD_NAME: 'e2e-cloud',
+    CLOUDINARY_API_KEY: 'e2e-key',
+    CLOUDINARY_API_SECRET: E2E_CLOUDINARY_SECRET,
+    CLOUDINARY_API_URL: `http://127.0.0.1:${E2E_CLOUDINARY_PORT}`,
   });
   return database;
 }

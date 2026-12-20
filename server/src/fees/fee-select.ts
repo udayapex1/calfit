@@ -15,7 +15,7 @@ export const FEE_SELECT = {
       status: true,
       invitedName: true,
       invitedPhone: true,
-      user: { select: { name: true, phone: true } },
+      user: { select: { name: true, phone: true, avatarUrl: true } },
     },
   },
 } as const;

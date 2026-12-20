@@ -442,6 +442,7 @@ Content-Type: application/json
   "memberId": "1863af0b-5c0c-4539-91d1-42160769ef85",
   "member": {
     "name": "Rohan Verma",
+    "avatarUrl": null,
     "phone": "+919876543211",
     "phoneMasked": "+91******3211",
     "status": "ACTIVE"
@@ -595,6 +596,7 @@ Authorization: Bearer <accessToken>
       "memberId": "1863af0b-5c0c-4539-91d1-42160769ef85",
       "member": {
         "name": "Rohan Verma",
+        "avatarUrl": null,
         "phone": "+919876543211",
         "phoneMasked": "+91******3211",
         "status": "ACTIVE"
@@ -717,6 +719,7 @@ Authorization: Bearer <accessToken>
   "memberId": "1863af0b-5c0c-4539-91d1-42160769ef85",
   "member": {
     "name": "Rohan Verma",
+    "avatarUrl": null,
     "phone": "+919876543211",
     "phoneMasked": "+91******3211",
     "status": "ACTIVE"
@@ -914,6 +917,7 @@ Content-Type: application/json
     "memberId": "1863af0b-5c0c-4539-91d1-42160769ef85",
     "member": {
       "name": "Rohan Verma",
+      "avatarUrl": null,
       "phone": "+919876543211",
       "phoneMasked": "+91******3211",
       "status": "ACTIVE"
@@ -1113,6 +1117,7 @@ Content-Type: application/json
     "memberId": "1863af0b-5c0c-4539-91d1-42160769ef85",
     "member": {
       "name": "Rohan Verma",
+      "avatarUrl": null,
       "phone": "+919876543211",
       "phoneMasked": "+91******3211",
       "status": "ACTIVE"
@@ -1324,6 +1329,7 @@ Content-Type: application/json
   "memberId": "b22f7085-7563-4a60-84ef-70edcfb12194",
   "member": {
     "name": "Priya Iyer",
+    "avatarUrl": null,
     "phone": "+919876543215",
     "phoneMasked": "+91******3215",
     "status": "INVITED"

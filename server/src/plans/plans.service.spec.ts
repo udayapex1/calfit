@@ -30,7 +30,7 @@ function setup() {
   const gym = db.seed.gym({ name: 'Iron Gym', createdById: owner.id });
   const sub = db.seed.sub({ gymId: gym.id, status: 'TRIAL' });
   db.seed.member({ gymId: gym.id, userId: owner.id, role: 'OWNER', status: 'ACTIVE' });
-  const coach = db.seed.user({ name: 'Coach Ravi' });
+  const coach = db.seed.user({ name: 'Coach Ravi', avatarUrl: null });
   const coachRow = db.seed.member({ gymId: gym.id, userId: coach.id, role: 'TRAINER', status: 'ACTIVE' });
   const coach2 = db.seed.user({ name: 'Coach Meena' });
   const coach2Row = db.seed.member({ gymId: gym.id, userId: coach2.id, role: 'TRAINER', status: 'ACTIVE' });
@@ -129,7 +129,7 @@ describe('sending (D4, D5, D6, D8)', () => {
     expect(assignments).toEqual([
       expect.objectContaining({
         kind: 'WORKOUT', title: 'Push day', status: 'ACTIVE', note: 'Start light', startDate: '2026-12-07', endDate: null,
-        viewedAt: null, assignedBy: { userId: coach.id, name: 'Coach Ravi' },
+        viewedAt: null, assignedBy: { userId: coach.id, name: 'Coach Ravi', avatarUrl: null },
       }),
     ]);
     const copy = db.state.workouts.find((p) => p.id === assignments[0]!.planId)!;
@@ -236,7 +236,7 @@ describe('sending (D4, D5, D6, D8)', () => {
     coachRow.status = 'REMOVED';
     db.state.trainerLinks.splice(0);
     expect((await myPlans.list(asha.id, { status: 'ACTIVE', limit: 50 } as never)).items).toEqual([
-      expect.objectContaining({ assignedBy: { userId: coach.id, name: 'Coach Ravi' } }),
+      expect.objectContaining({ assignedBy: { userId: coach.id, name: 'Coach Ravi', avatarUrl: null } }),
     ]);
     expect(await failure(sending.send(coach.id, gym.id, ashaRow.id, { workoutTemplateId: w.templateId } as never, undefined))).toEqual({ status: 404, code: 'GYM_NOT_FOUND' });
   });

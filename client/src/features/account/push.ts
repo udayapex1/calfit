@@ -63,9 +63,10 @@ export async function stopPush() {
 /** Opens the screen a notification is about, in the right gym. */
 export function openNotification(type: string | undefined, data: NotificationData | null) {
   const me = queryClient.getQueryData<Me>(['me'])
-  // Between people, so no gym comes into it. A like is about a post of mine.
-  if (type === 'FOLLOW' || type === 'FOLLOW_REQUEST' || type === 'CHEER' || type === 'LIKE') {
-    const id = type === 'LIKE' ? me?.id : data?.userId
+  // Between people, so no gym comes into it.
+  if (type === 'FOLLOW' || type === 'FOLLOW_REQUEST' || type === 'CHEER' || type === 'LIKE' || type === 'COMMENT') {
+    if ((type === 'LIKE' || type === 'COMMENT') && data?.postId) return router.navigate({ pathname: '/posts/[id]', params: { id: data.postId } })
+    const id = data?.userId
     return id ? router.navigate({ pathname: '/people/[id]', params: { id } }) : router.navigate('/notifications')
   }
   const roles = me?.gyms.filter((g) => g.gymId === data?.gymId && g.status === 'ACTIVE') ?? []

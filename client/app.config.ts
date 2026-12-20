@@ -11,6 +11,8 @@ const widget = (name: string, label: string, description: string, columns: 2 | 4
   resizeMode: 'horizontal|vertical' as const, updatePeriodMillis: 3_600_000, previewImage: `./assets/widgets/${preview}.png`,
 })
 
+const CAMERA = 'CALFIT uses the camera to scan the check-in code at your gym and to take photos that you share.'
+
 const config: ExpoConfig = {
   name: 'CALFIT',
   owner: 'udaypareta',
@@ -44,8 +46,9 @@ const config: ExpoConfig = {
     ['expo-splash-screen', { image: './assets/splash-blank.png', imageWidth: 160, backgroundColor: '#E4DCFB' }],
     [
       'expo-camera',
-      { cameraPermission: 'CALFIT uses the camera to scan the check-in code at your gym.', recordAudioAndroid: false, microphonePermission: false },
+      { cameraPermission: CAMERA, recordAudioAndroid: false, microphonePermission: false },
     ],
+    ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: 'CALFIT opens your photos so that you can pick one to share.', microphonePermission: false }],
     [
       'expo-location',
       { locationWhenInUsePermission: 'CALFIT checks that you are at the gym when you check in. Your location is not stored.' },
