@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
-import { Award, Bell, BellOff, Building2, MapPin, MessageCircle, Smartphone, UserPen, Wallet } from 'lucide-react-native'
+import { Award, Bell, BellOff, Building2, Dumbbell, MapPin, MessageCircle, Smartphone, UserPen, Wallet } from 'lucide-react-native'
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, View } from 'react-native'
 
@@ -41,7 +41,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
   }
   if (!me) return null
   return (
-    <Screen back={back} title="You">
+    <Screen back={back} title={back ? 'Account' : 'You'}>
       <Card tone="lav" style={{ gap: 12, borderRadius: 32 }}>
         <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
           <Avatar name={me.name} size={64} ring />
@@ -56,6 +56,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
         <Row left={<RowIcon icon={Building2} />} title="Gyms and roles" sub={current ? `${current.gymName} · ${ROLE_NAME[current.role]}` : undefined} onPress={() => router.push('/gyms')} />
         {current && current.role !== 'OWNER' && <Row left={<RowIcon icon={MapPin} />} title={`About ${current.gymName}`} sub="Address, opening hours and holidays" onPress={() => router.push('/gym/info')} />}
         {!member && <Row left={<RowIcon icon={Award} />} title="Your streak and badges" onPress={() => router.push('/streak')} />}
+        {!member && <Row left={<RowIcon icon={Dumbbell} />} title="Your training" sub="Workouts, records and leaderboard" onPress={() => router.push('/profile')} />}
         {push && <Row left={<RowIcon icon={push === 'on' ? Bell : BellOff} />} title="Notifications" sub={PUSH_TEXT[push]} chevron={push === 'off' || push === 'blocked'} onPress={push === 'off' || push === 'blocked' ? pressPush : undefined} />}
       </Section>
       {member && (

@@ -11,6 +11,7 @@ import { Text } from '@/components/Text'
 import { Button, Card, Row, RowIcon, Section, Split, Stat } from '@/components/ui'
 import { AccessBanner } from '@/features/gym/Access'
 import { GymHeader } from '@/features/gym/GymHeader'
+import { LiftRequestsRow } from '@/features/gym/LiftRequestsRow'
 import { PushCard } from '@/features/member/PushCard'
 import { formatDay, monthTitle, weekday } from '@/lib/dates'
 import { plural, rupees } from '@/lib/format'
@@ -44,6 +45,7 @@ export default function OwnerHome() {
             <Button label="Show check-in code" icon={QrCode} disabled={access.state === 'SUSPENDED'} onPress={() => router.push('/gym/qr')} style={{ marginTop: 16 }} />
           </Card>
           {d.members.pendingRequests > 0 && <Row tone="lemon" left={<RowIcon icon={UserRoundCheck} tone="white" />} title={plural(d.members.pendingRequests, 'join request')} sub="Waiting for your approval" onPress={() => router.push('/gym/requests')} />}
+          <LiftRequestsRow />
           <Card tone="rose" style={s.actions}>
             <Action icon={UserRoundCheck} label="Mark present" onPress={() => router.navigate('/owner/attendance')} />
             <Action icon={UserPlus} label="Add member" onPress={() => router.push('/members/add')} />

@@ -1,4 +1,4 @@
-import { Bell, ClipboardList, Flame, IndianRupee, Megaphone, PartyPopper, type LucideIcon } from 'lucide-react-native'
+import { Bell, ClipboardList, Dumbbell, Flame, IndianRupee, Megaphone, PartyPopper, type LucideIcon } from 'lucide-react-native'
 import { View } from 'react-native'
 
 import { useMarkRead, useNotifications } from '@/api/notices'
@@ -10,7 +10,7 @@ import { openNotification } from '@/features/account/push'
 import { ago } from '@/lib/dates'
 import { color } from '@/theme'
 
-const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame }
+const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame, LIFT_REVIEWED: Dumbbell }
 
 export default function Notifications() {
   const list = useNotifications()

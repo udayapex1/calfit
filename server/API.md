@@ -133,6 +133,22 @@ Answers 404 unless `ADMIN_API_KEY` is configured. Send the key in the `x-admin-a
 | GET | `/gyms/:gymId/members/:memberId/plans` | List member plan history |
 | POST | `/gyms/:gymId/plan-assignments/:assignmentId/archive` | Archive assigned plan |
 
+## Workouts, records, and leaderboard
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/users/me/exercises` | Exercises with records and a leaderboard |
+| POST | `/users/me/workouts` | Log a workout |
+| GET | `/users/me/workouts` | List my workouts |
+| GET | `/users/me/workouts/:workoutId` | Get one workout |
+| DELETE | `/users/me/workouts/:workoutId` | Delete a workout and its lifts |
+| GET | `/users/me/fitness` | Totals, weekly volume and current records |
+| GET | `/users/me/records/:exercise` | History of one record |
+| POST | `/users/me/lifts/:liftId/request-verification` | Ask the gym to verify a lift |
+| GET | `/gyms/:gymId/leaderboard` | Best lifts of one exercise in a gym |
+| GET | `/gyms/:gymId/lift-requests` | Lifts waiting for a trainer or the owner |
+| POST | `/gyms/:gymId/lift-requests/:liftId/review` | Verify or decline a lift |
+
 ## Dashboard, broadcasts, and imports
 
 | Method | Path | Purpose |

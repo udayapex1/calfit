@@ -103,6 +103,13 @@ enum StreakEventType {
   RECALCULATED
 }
 
+enum LiftStatus {
+  SELF_REPORTED
+  PENDING // the person asked their gym to confirm it
+  VERIFIED
+  REJECTED // the gym could not confirm it: it stays in the person's own history and leaves the leaderboard
+}
+
 enum FollowStatus {
   PENDING
   ACCEPTED
@@ -165,6 +172,7 @@ enum NotificationType {
   TRAINER_INVITE
   TRIAL_ENDING
   STREAK_REMINDER
+  LIFT_REVIEWED // a trainer or owner confirmed or declined a personal record
 }
 
 enum WhatsAppMessageType {
@@ -246,33 +254,34 @@ model User {
   updatedAt          DateTime       @updatedAt
   deletedAt          DateTime?
 
-  sessions          Session[]
-  deviceTokens      DeviceToken[]
-  consents          ConsentRecord[]
-  parentalConsent   ParentalConsent?
-  deletionRequests  DataDeletionRequest[]
-  gymMemberships    GymMember[]
-  gymsCreated       Gym[]                 @relation("GymCreator")
-  checkIns          CheckIn[]
-  streak            Streak?
-  streakEvents      StreakEvent[]
-  badges            UserBadge[]
-  workoutLogs       WorkoutLog[]
-  posts             Post[]
-  comments          Comment[]
-  likes             Like[]
-  following         Follow[]              @relation("Follower")
-  followers         Follow[]              @relation("Following")
-  blocking          Block[]               @relation("Blocker")
-  blockedBy         Block[]               @relation("Blocked")
-  muting            Mute[]                @relation("Muter")
-  mutedBy           Mute[]                @relation("Muted")
-  reportsFiled      Report[]
-  notifications     Notification[]
-  workoutPlans      WorkoutPlan[]
-  dietPlans         DietPlan[]
-  plansAssigned     PlanAssignment[]
-  broadcasts        Broadcast[]
+  sessions         Session[]
+  deviceTokens     DeviceToken[]
+  consents         ConsentRecord[]
+  parentalConsent  ParentalConsent?
+  deletionRequests DataDeletionRequest[]
+  gymMemberships   GymMember[]
+  gymsCreated      Gym[]                 @relation("GymCreator")
+  checkIns         CheckIn[]
+  streak           Streak?
+  streakEvents     StreakEvent[]
+  badges           UserBadge[]
+  workoutLogs      WorkoutLog[]
+  lifts            Lift[]
+  posts            Post[]
+  comments         Comment[]
+  likes            Like[]
+  following        Follow[]              @relation("Follower")
+  followers        Follow[]              @relation("Following")
+  blocking         Block[]               @relation("Blocker")
+  blockedBy        Block[]               @relation("Blocked")
+  muting           Mute[]                @relation("Muter")
+  mutedBy          Mute[]                @relation("Muted")
+  reportsFiled     Report[]
+  notifications    Notification[]
+  workoutPlans     WorkoutPlan[]
+  dietPlans        DietPlan[]
+  plansAssigned    PlanAssignment[]
+  broadcasts       Broadcast[]
 
   @@index([status])
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_username_trgm")
@@ -397,7 +406,7 @@ model Gym {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  createdBy          User                  @relation("GymCreator", fields: [createdById], references: [id])
+  createdBy          User                 @relation("GymCreator", fields: [createdById], references: [id])
   photos             GymPhoto[]
   holidays           GymHoliday[]
   members            GymMember[]
@@ -469,14 +478,14 @@ model GymMember {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
-  gym               Gym                  @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  user              User?                @relation(fields: [userId], references: [id])
-  fees              MemberFee[]
-  payments          FeePayment[]
-  messageLogs       WhatsAppMessageLog[]
-  asTrainer         TrainerAssignment[]  @relation("AssignmentTrainer")
-  asMember          TrainerAssignment[]  @relation("AssignmentMember")
-  planAssignments   PlanAssignment[]
+  gym             Gym                  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  user            User?                @relation(fields: [userId], references: [id])
+  fees            MemberFee[]
+  payments        FeePayment[]
+  messageLogs     WhatsAppMessageLog[]
+  asTrainer       TrainerAssignment[]  @relation("AssignmentTrainer")
+  asMember        TrainerAssignment[]  @relation("AssignmentMember")
+  planAssignments PlanAssignment[]
 
   @@unique([gymId, userId, role])
   @@unique([gymId, invitedPhone, role])
@@ -721,13 +730,41 @@ model WorkoutLog {
   title         String?
   durationMin   Int?
   totalVolumeKg Decimal  @default(0) @db.Decimal(12, 2)
-  exercises     Json? // [{name, sets:[{reps, weightKg}]}]
+  exercises     Json? // [{exercise, name, sets:[{reps, weightKg}]}]; exercise is null for one the person named
   createdAt     DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lifts Lift[]
 
   @@index([userId, loggedOn(sort: Desc)])
   @@map("workout_logs")
+}
+
+// The best set of one exercise in one workout. Personal records, their history and the leaderboards are all read
+// from here, so deleting a workout (a mistyped weight) corrects every one of them.
+model Lift {
+  id                      String     @id @default(uuid()) @db.Uuid
+  userId                  String     @db.Uuid
+  workoutId               String     @db.Uuid
+  gymId                   String?    @db.Uuid // plain id; where it was lifted, and who may confirm it
+  exercise                String // a key of EXERCISES in src/workouts/workouts.constants.ts
+  weightKg                Decimal    @db.Decimal(6, 2)
+  reps                    Int
+  performedOn             DateTime   @db.Date
+  status                  LiftStatus @default(SELF_REPORTED)
+  verificationRequestedAt DateTime?
+  reviewedById            String?    @db.Uuid // plain id
+  reviewedAt              DateTime?
+  createdAt               DateTime   @default(now())
+
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout WorkoutLog @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@unique([workoutId, exercise])
+  @@index([userId, exercise])
+  @@index([gymId, exercise, weightKg(sort: Desc)])
+  @@index([gymId, status])
+  @@map("lifts")
 }
 
 // ========================== 5. SOCIAL ========================================
@@ -801,10 +838,10 @@ model Comment {
   createdAt DateTime      @default(now())
   deletedAt DateTime?
 
-  post     Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author   User      @relation(fields: [authorId], references: [id])
-  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies  Comment[] @relation("CommentReplies")
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id])
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
 
   @@index([postId, createdAt])
   @@index([parentId])

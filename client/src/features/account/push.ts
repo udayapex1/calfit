@@ -10,6 +10,7 @@ import { Platform } from 'react-native'
 import { queryClient } from '@/api/query'
 import { registerDevice, removeDevice } from '@/api/notices'
 import type { Me, NotificationData } from '@/api/types'
+import { createRegistrar } from '@/lib/push-registrar'
 import { HOME } from '@/state/current'
 import { useWorkspace } from '@/state/workspace'
 
@@ -38,10 +39,13 @@ export async function startPush(ask: boolean): Promise<PushState> {
   let state = await pushState()
   if (state === 'off' && ask) { await Notifications.requestPermissionsAsync(); state = await pushState() }
   if (state !== 'on') return state
-  const { data } = await Notifications.getExpoPushTokenAsync({ projectId })
-  await save(data)
+  await registrar.register()
   return 'on'
 }
+const registrar = createRegistrar<Notifications.DevicePushToken>(
+  async (devicePushToken) => (await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data,
+  save,
+)
 async function save(token: string) {
   await registerDevice(token, Platform.OS as 'ios' | 'android')
   await AsyncStorage.setItem(TOKEN_KEY, token)
@@ -49,6 +53,7 @@ async function save(token: string) {
 
 /** Must run before signing out, while the session still works. */
 export async function stopPush() {
+  registrar.reset()
   const token = await AsyncStorage.getItem(TOKEN_KEY)
   if (!token) return
   await removeDevice(token)
@@ -68,6 +73,7 @@ export function openNotification(type: string | undefined, data: NotificationDat
   if (type === 'FEE_REMINDER' && target.role === 'MEMBER') return router.navigate('/my-fees')
   if (type === 'NEW_PLAN' && target.role === 'MEMBER') return router.navigate('/member/plans')
   if (type === 'STREAK_REMINDER') return router.navigate('/streak')
+  if (type === 'LIFT_REVIEWED' && data?.exercise) return router.navigate({ pathname: '/records/[exercise]', params: { exercise: data.exercise } })
   if (type === 'BROADCAST') return router.navigate('/notices')
   router.navigate(HOME[target.role])
 }
@@ -77,7 +83,7 @@ export function usePush(ready: boolean) {
   useEffect(() => {
     if (!ready || !supported) return
     startPush(false).catch(() => undefined)
-    const tokens = Notifications.addPushTokenListener(() => { startPush(false).catch(() => undefined) })
+    const tokens = Notifications.addPushTokenListener((device) => { registrar.changed(device).catch(() => undefined) })
     const open = (r: Notifications.NotificationResponse) => {
       const data = r.notification.request.content.data as (NotificationData & { type?: string }) | undefined
       // The push text does not say its type everywhere, so the ids inside decide.
@@ -92,6 +98,6 @@ export function usePush(ready: boolean) {
       void queryClient.invalidateQueries({ queryKey: ['me-notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['me'] })
     })
-    return () => { tokens.remove(); taps.remove(); arrivals.remove() }
+    return () => { registrar.reset(); tokens.remove(); taps.remove(); arrivals.remove() }
   }, [ready])
 }

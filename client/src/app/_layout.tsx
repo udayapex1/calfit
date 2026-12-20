@@ -19,6 +19,7 @@ import { Button } from '@/components/ui'
 import { Logo } from '@/components/Brand'
 import { Intro } from '@/components/Intro'
 import { usePush } from '@/features/account/push'
+import { keepCache, restoreCache } from '@/state/cache'
 import { useSession } from '@/state/session'
 import { color } from '@/theme'
 
@@ -27,9 +28,12 @@ void SplashScreen.preventAutoHideAsync()
 export default function RootLayout() {
   const [fonts, fontError] = useFonts({ Urbanist_500Medium, Urbanist_700Bold, Urbanist_800ExtraBold })
   useEffect(() => {
+    const stop = keepCache()
     restoreSession()
       .catch(() => false)
+      .then(async (found) => { if (found) await restoreCache(); return found })
       .then((found) => (found ? useSession.getState().signedIn() : useSession.getState().signedOut()))
+    return stop
   }, [])
   // A missing font is no reason to block check-ins: the system font takes over.
   if (!fonts && !fontError) return null
@@ -101,6 +105,7 @@ function Navigation() {
           'members/[id]', 'members/add', 'members/import', 'members/imports', 'members/import-detail', 'members/send-plan', 'members/plans',
           'fees/[id]', 'fees/give', 'fees/plans', 'trainers/index', 'trainers/[id]', 'trainers/add',
           'templates/index', 'templates/view', 'templates/edit', 'broadcast',
+          'profile', 'leaderboard', 'workouts/index', 'workouts/log', 'workouts/[id]', 'records/[exercise]', 'gym/lifts',
         ].map((name) => <Stack.Screen key={name} name={name} />)}
       </Stack.Protected>
     </Stack>

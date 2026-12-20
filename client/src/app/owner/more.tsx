@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router'
-import { Building2, CalendarOff, ClipboardList, Copy, Dumbbell, FileUp, Megaphone, QrCode, Share2, Tags, TrendingUp, User, UserRoundCheck, UserRoundPlus, Users, type LucideIcon } from 'lucide-react-native'
+import { Building2, CalendarOff, ClipboardList, Copy, Dumbbell, FileUp, Megaphone, QrCode, Share2, ShieldCheck, Tags, TrendingUp, Trophy, User, UserRoundCheck, UserRoundPlus, Users, type LucideIcon } from 'lucide-react-native'
 import * as Clipboard from 'expo-clipboard'
 import { Share, View } from 'react-native'
 
@@ -48,6 +48,8 @@ export default function More() {
       <Section title="Coaching">
         <Item icon={Dumbbell} title="Trainers" href="/trainers" />
         <Item icon={ClipboardList} title="Workout and diet templates" href="/templates" />
+        <Item icon={Trophy} title="Leaderboard" sub="Best lifts in your gym" href="/leaderboard" />
+        <Item icon={ShieldCheck} title="Lifts to verify" href="/gym/lifts" />
       </Section>
       <Section title="Business">
         <Item icon={Tags} title="Fee plans" href="/fees/plans" />

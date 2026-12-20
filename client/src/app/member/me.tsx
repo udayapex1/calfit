@@ -1,3 +1,3 @@
-import { AccountScreen } from '@/features/account/AccountScreen'
+import { ProfileScreen } from '@/features/training/ProfileScreen'
 
-export default function Page() { return <AccountScreen /> }
+export default function Page() { return <ProfileScreen /> }

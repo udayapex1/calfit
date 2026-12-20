@@ -29,6 +29,8 @@ const LETTERS = [...'calfit']
 
 /** Length of the whole animation. Every step below is a slice of this one clock, in milliseconds. */
 const END = 2600
+/** How long that clock really takes: the same animation, played faster, because people see it on every start. */
+const PLAY_MS = 1700
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 
@@ -59,7 +61,7 @@ export function Intro({ waiting, onShown, onDone }: Props) {
   useEffect(() => {
     if (!width) return
     if (still) { t.value = END; setPlayed(true); return }
-    t.value = withTiming(END, { duration: END, easing: Easing.linear }, (finished) => { if (finished) scheduleOnRN(setPlayed, true) })
+    t.value = withTiming(END, { duration: PLAY_MS, easing: Easing.linear }, (finished) => { if (finished) scheduleOnRN(setPlayed, true) })
   }, [width, still, t])
 
   useEffect(() => {

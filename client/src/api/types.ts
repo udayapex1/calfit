@@ -336,7 +336,7 @@ export interface Broadcast {
   sentAt: Instant
   createdBy: Author
 }
-export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string }
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string }
 export interface AppNotification {
   id: string
   type: string
@@ -347,3 +347,30 @@ export interface AppNotification {
   readAt: Instant | null
   createdAt: Instant
 }
+
+// Workouts, records and the leaderboard
+
+export interface LiftSet { reps: number; weightKg: number }
+export interface Workout {
+  workoutId: string
+  gymId: string | null
+  loggedOn: Day
+  title: string | null
+  durationMin: number | null
+  totalVolumeKg: number
+  setsCount: number
+  /** `exercise` is null for one the person named. */
+  exercises: { exercise: string | null; name: string; sets: LiftSet[] }[]
+  createdAt: Instant
+}
+export type LiftStatus = 'SELF_REPORTED' | 'PENDING' | 'VERIFIED' | 'REJECTED'
+export interface Lift extends LiftSet { liftId: string; exercise: string; name: string; performedOn: Day; status: LiftStatus; canRequestVerification: boolean }
+export interface PersonalRecord extends Lift { previous: Lift | null }
+export interface WorkoutSaved { workout: Workout; newRecords: PersonalRecord[] }
+export interface ExerciseOption { key: string; name: string }
+export interface Fitness { totalWorkouts: number; totalVolumeKg: number; weeks: { weekStart: Day; workouts: number; volumeKg: number }[]; records: PersonalRecord[] }
+export interface RecordHistory { exercise: string; name: string; timesLogged: number; history: Lift[] }
+export interface LeaderboardEntry extends LiftSet { rank: number; userId: string; name: string | null; username: string | null; isMe: boolean; performedOn: Day; verified: boolean }
+export interface Leaderboard { exercise: string; name: string; verifiedOnly: boolean; items: LeaderboardEntry[]; me: LeaderboardEntry | null }
+export interface LiftRequest extends LiftSet { liftId: string; exercise: string; name: string; performedOn: Day; requestedAt: Instant | null; user: { id: string; name: string | null; username: string | null } }
+export interface LiftReviewed { liftId: string; status: 'VERIFIED' | 'REJECTED' }

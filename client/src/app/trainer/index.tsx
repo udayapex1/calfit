@@ -8,6 +8,7 @@ import { Text } from '@/components/Text'
 import { Avatar, Card, Row } from '@/components/ui'
 import { AccessBanner } from '@/features/gym/Access'
 import { GymHeader } from '@/features/gym/GymHeader'
+import { LiftRequestsRow } from '@/features/gym/LiftRequestsRow'
 import { PushCard } from '@/features/member/PushCard'
 import { dayOf, formatDay } from '@/lib/dates'
 import { useGymId } from '@/state/current'
@@ -26,6 +27,7 @@ export default function TrainerHome() {
           <Text v="display">Your{'\n'}members</Text>
           <Text c={color.inkSoft}>Open someone to send a plan.</Text>
         </Card>
+        <LiftRequestsRow />
         <PushCard />
       </>}
       empty={{ icon: Users, title: 'No members yet', text: 'The gym owner assigns members to you. They show up here.' }}

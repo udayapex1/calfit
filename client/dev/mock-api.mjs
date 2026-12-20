@@ -36,6 +36,8 @@ const db = {
   casts: [],
   notes: [],
   imports: [],
+  workouts: [],
+  lifts: [],
   receipt: 0,
 };
 const user = (phone, name, username, dob = "1995-04-12") => {
@@ -2075,11 +2077,130 @@ on("DELETE", "/users/me", ({ me, body }) => {
   if (gyms.length && !body.closeGyms) throw new Fail(409, "GYMS_WILL_CLOSE");
   for (const m of gyms) db.gyms.find((g) => g.id === m.gymId).status = "SUSPENDED";
   for (const m of own) m.status = "REMOVED";
+  for (const k of ["workouts", "lifts"]) db[k] = db[k].filter((x) => x.userId !== me.id);
   for (const [t, s] of db.sessions) if ((s.userId ?? s) === me.id) db.sessions.delete(t);
   Object.assign(me, { googleSub: null, email: null, phone: null, username: null, name: "Deleted account" });
 });
 on("POST", "/users/me/device-tokens", () => ({ registered: true }));
 on("DELETE", "/users/me/device-tokens", () => ({ removed: true }));
+
+// Workouts, records and the leaderboard
+const EXERCISES = [
+  ["BENCH_PRESS", "Bench press"], ["SQUAT", "Squat"], ["DEADLIFT", "Deadlift"], ["OVERHEAD_PRESS", "Overhead press"],
+  ["BARBELL_ROW", "Barbell row"], ["INCLINE_BENCH_PRESS", "Incline bench press"], ["FRONT_SQUAT", "Front squat"],
+  ["ROMANIAN_DEADLIFT", "Romanian deadlift"], ["HIP_THRUST", "Hip thrust"], ["LEG_PRESS", "Leg press"],
+  ["LAT_PULLDOWN", "Lat pulldown"], ["BICEP_CURL", "Bicep curl"],
+].map(([key, name]) => ({ key, name }));
+const exName = (key) => EXERCISES.find((e) => e.key === key)?.name ?? key;
+const beats = (a, b) => a.weightKg > b.weightKg || (a.weightKg === b.weightKg && a.reps > b.reps);
+const best = (list) => list.reduce((a, b) => (!a || beats(b, a) ? b : a), null);
+const liftView = (l) => ({
+  liftId: l.id, exercise: l.exercise, name: exName(l.exercise), weightKg: l.weightKg, reps: l.reps, performedOn: l.day,
+  status: l.status, canRequestVerification: l.status === "SELF_REPORTED" && !!l.gymId,
+});
+const climb = (userId, exercise) => {
+  const up = [];
+  for (const l of db.lifts.filter((x) => x.userId === userId && x.exercise === exercise).sort((a, b) => a.day.localeCompare(b.day)))
+    if (!up.length || beats(l, up.at(-1))) up.push(l);
+  return up;
+};
+const workoutView = ({ userId, ...x }) => x;
+const logWorkout = (u, body) => {
+  let x = db.workouts.find((y) => y.workoutId === body.id);
+  if (!x) {
+    const day = body.loggedOn ?? today();
+    const exercises = body.exercises.map((e) => ({ exercise: e.exercise ?? null, name: e.exercise ? exName(e.exercise) : e.name, sets: e.sets }));
+    const sets = exercises.flatMap((e) => e.sets);
+    x = {
+      userId: u.id, workoutId: body.id ?? uuid(), gymId: body.gymId ?? null, loggedOn: day, title: body.title ?? null,
+      durationMin: body.durationMin ?? null, totalVolumeKg: sets.reduce((n, s) => n + s.reps * s.weightKg, 0),
+      setsCount: sets.length, exercises, createdAt: iso(),
+    };
+    db.workouts.push(x);
+    for (const key of new Set(exercises.map((e) => e.exercise).filter(Boolean))) {
+      const top = best(exercises.filter((e) => e.exercise === key).flatMap((e) => e.sets).filter((s) => s.weightKg > 0));
+      if (top) db.lifts.push({ id: uuid(), userId: u.id, workoutId: x.workoutId, gymId: x.gymId, exercise: key, ...top, day, status: "SELF_REPORTED" });
+    }
+  }
+  const newRecords = db.lifts.filter((l) => l.workoutId === x.workoutId).flatMap((l) => {
+    const old = best(db.lifts.filter((o) => o.userId === u.id && o.exercise === l.exercise && o !== l));
+    return old && !beats(l, old) ? [] : [{ ...liftView(l), previous: old && liftView(old) }];
+  });
+  return { workout: workoutView(x), newRecords };
+};
+[[30, 50], [16, 55], [9, 57.5]].forEach(([n, kg]) =>
+  logWorkout(mem, { gymId: g1.id, loggedOn: add(today(), -n), title: "Push day", exercises: [{ exercise: "BENCH_PRESS", sets: [{ reps: 8, weightKg: kg - 10 }, { reps: 5, weightKg: kg }] }] }));
+many.slice(0, 6).forEach((m, i) => {
+  logWorkout(db.users.find((u) => u.id === m.userId), { gymId: g1.id, loggedOn: add(today(), -i), exercises: [{ exercise: "BENCH_PRESS", sets: [{ reps: 5, weightKg: 45 + i * 12.5 }] }] });
+  if (i % 2) db.lifts.at(-1).status = i === 3 ? "PENDING" : "VERIFIED";
+});
+on("GET", "/users/me/exercises", () => ({ items: EXERCISES }));
+on("POST", "/users/me/workouts", ({ me, body }) => [201, logWorkout(me, body)]);
+on("GET", "/users/me/workouts", ({ me, q }) =>
+  page(db.workouts.filter((x) => x.userId === me.id).sort((a, b) => b.loggedOn.localeCompare(a.loggedOn) || b.createdAt.localeCompare(a.createdAt)), q, workoutView));
+on("GET", "/users/me/workouts/:id", ({ me, p }) =>
+  workoutView(find(db.workouts, (x) => x.workoutId === p.id && x.userId === me.id, "WORKOUT_NOT_FOUND")));
+on("DELETE", "/users/me/workouts/:id", ({ me, p }) => {
+  find(db.workouts, (x) => x.workoutId === p.id && x.userId === me.id, "WORKOUT_NOT_FOUND");
+  db.workouts = db.workouts.filter((x) => x.workoutId !== p.id);
+  db.lifts = db.lifts.filter((l) => l.workoutId !== p.id);
+});
+on("GET", "/users/me/fitness", ({ me }) => {
+  const mine = db.workouts.filter((x) => x.userId === me.id);
+  const monday = add(today(), -((new Date(today()).getUTCDay() + 6) % 7));
+  return {
+    totalWorkouts: mine.length,
+    totalVolumeKg: mine.reduce((n, x) => n + x.totalVolumeKg, 0),
+    weeks: Array.from({ length: 8 }, (_, i) => {
+      const weekStart = add(monday, (i - 7) * 7);
+      const inWeek = mine.filter((x) => x.loggedOn >= weekStart && x.loggedOn < add(weekStart, 7));
+      return { weekStart, workouts: inWeek.length, volumeKg: inWeek.reduce((n, x) => n + x.totalVolumeKg, 0) };
+    }),
+    records: EXERCISES.flatMap(({ key }) => {
+      const up = climb(me.id, key);
+      return up.length ? [{ ...liftView(up.at(-1)), previous: up.length > 1 ? liftView(up.at(-2)) : null }] : [];
+    }),
+  };
+});
+on("GET", "/users/me/records/:exercise", ({ me, p }) => ({
+  exercise: p.exercise, name: exName(p.exercise),
+  timesLogged: db.lifts.filter((l) => l.userId === me.id && l.exercise === p.exercise).length,
+  history: climb(me.id, p.exercise).reverse().map(liftView),
+}));
+on("POST", "/users/me/lifts/:id/request-verification", ({ me, p }) => {
+  const l = find(db.lifts, (x) => x.id === p.id && x.userId === me.id, "LIFT_NOT_FOUND");
+  l.status = "PENDING";
+  return liftView(l);
+});
+on("GET", "/gyms/:gymId/leaderboard", ({ g, me, q }) => {
+  const verified = q.get("verified") === "true";
+  const lifts = db.lifts.filter((l) => l.gymId === g.id && l.exercise === q.get("exercise") && (verified ? l.status === "VERIFIED" : l.status !== "REJECTED"));
+  const tops = [...new Set(lifts.map((l) => l.userId))]
+    .map((id) => ({ u: db.users.find((u) => u.id === id), l: best(lifts.filter((l) => l.userId === id)) }))
+    .filter(({ u }) => u.privacy === "PUBLIC" || u.id === me.id)
+    .sort((a, b) => b.l.weightKg - a.l.weightKg || b.l.reps - a.l.reps);
+  const items = tops.map(({ u, l }) => ({
+    rank: 1 + tops.filter((t) => beats(t.l, l)).length, userId: u.id, name: u.name, username: u.username, isMe: u.id === me.id,
+    weightKg: l.weightKg, reps: l.reps, performedOn: l.day, verified: l.status === "VERIFIED",
+  }));
+  return { exercise: q.get("exercise"), name: exName(q.get("exercise")), verifiedOnly: verified, items, me: items.find((i) => i.isMe) ?? null };
+}, all);
+on("GET", "/gyms/:gymId/lift-requests", ({ g, me }) => ({
+  items: db.lifts.filter((l) => l.gymId === g.id && l.status === "PENDING" && l.userId !== me.id).map((l) => {
+    const { id, name, username } = db.users.find((u) => u.id === l.userId);
+    const { status, canRequestVerification, ...view } = liftView(l);
+    return { ...view, requestedAt: iso(), user: { id, name, username } };
+  }),
+  nextCursor: null,
+}), staff);
+on("POST", "/gyms/:gymId/lift-requests/:id/review", ({ g, p, body }) => {
+  const l = find(db.lifts, (x) => x.id === p.id && x.gymId === g.id, "LIFT_NOT_FOUND");
+  if (l.status !== "PENDING") throw new Fail(409, "LIFT_ALREADY_REVIEWED");
+  l.status = body.approve ? "VERIFIED" : "REJECTED";
+  note(db.users.find((u) => u.id === l.userId), "LIFT_REVIEWED", body.approve ? "Your lift is verified" : "Your lift was not verified",
+    `${exName(l.exercise)}, ${l.weightKg} kg x ${l.reps}`, { gymId: g.id, liftId: l.id, exercise: l.exercise });
+  return { liftId: l.id, status: l.status };
+}, w(staff));
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"),

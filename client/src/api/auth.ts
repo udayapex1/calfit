@@ -3,6 +3,7 @@ import * as Device from 'expo-device'
 import { Platform } from 'react-native'
 
 import { useSession } from '@/state/session'
+import { clearDraft } from '@/state/workout-draft'
 import { useWorkspace } from '@/state/workspace'
 
 import { auth, request } from './client'
@@ -51,6 +52,7 @@ export async function refreshMe() {
 /** Forgets everything on this phone, also when the server cannot be reached. */
 export async function clearLocalSession() {
   await auth.setSession(null)
+  await clearDraft()
   useWorkspace.getState().reset()
   useSession.getState().signedOut()
   queryClient.clear()

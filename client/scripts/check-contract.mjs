@@ -4,6 +4,16 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const SKIP = /^(GET \/$|GET \/health|POST \/auth\/logout-all|.*\/reminders\/|.*\/internal\/|.*member-imports\/template)/
 const TYPES = {
+  'POST /users/me/workouts': 'WorkoutSaved',
+  'GET /users/me/exercises': '{ items: ExerciseOption[] }',
+  'GET /users/me/workouts': 'Page<Workout>',
+  'GET /users/me/workouts/{workoutId}': 'Workout',
+  'GET /users/me/fitness': 'Fitness',
+  'GET /users/me/records/{exercise}': 'RecordHistory',
+  'POST /users/me/lifts/{liftId}/request-verification': 'Lift',
+  'GET /gyms/{gymId}/lift-requests': 'Page<LiftRequest>',
+  'POST /gyms/{gymId}/lift-requests/{liftId}/review': 'LiftReviewed',
+  'GET /gyms/{gymId}/leaderboard': 'Leaderboard',
   'POST /auth/google': 'SignedIn',
   'POST /auth/phone/otp/request': 'OtpRequested',
   'POST /auth/phone/verify': 'PhoneVerified',
@@ -85,7 +95,7 @@ const names = [...new Set(Object.values(TYPES).join(' ').match(/\b[A-Z]\w+/g))]
 const lines = [`import type { ${names.join(', ')} } from '../src/api/types.ts'`]
 let samples = 0
 const missing = []
-for (const file of readdirSync('docs/api').filter((f) => /^0[1-8]/.test(f))) {
+for (const file of readdirSync('docs/api').filter((f) => /^(0[1-8]|11)/.test(f))) {
   for (const section of readFileSync(`docs/api/${file}`, 'utf8').split(/^## /m).slice(1)) {
     const route = /^((?:GET|POST|PUT|PATCH|DELETE) \S+):/.exec(section)?.[1]
     if (!route || SKIP.test(route)) continue

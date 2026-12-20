@@ -16,6 +16,7 @@ import { AccessBanner } from '@/features/gym/Access'
 import { GymHeader } from '@/features/gym/GymHeader'
 import { PushCard } from '@/features/member/PushCard'
 import { Week } from '@/features/member/Week'
+import { LogCard } from '@/features/training/LogCard'
 import { PlanCard } from '@/features/training/PlanCard'
 import { formatDay } from '@/lib/dates'
 import { rupees } from '@/lib/format'
@@ -31,7 +32,7 @@ export default function MemberHome() {
   const pinned = useBroadcasts(gymId, true)
   const fees = useMyFees(gymId)
   const owed = fees.data?.filter((f) => f.balance > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
-  const reload = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['gym', gymId] }), ...['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-notifications'].map((k) => queryClient.invalidateQueries({ queryKey: [k] }))])
+  const reload = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['gym', gymId] }), ...['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications'].map((k) => queryClient.invalidateQueries({ queryKey: [k] }))])
   return (
     <Screen refreshing={streak.isRefetching} onRefresh={() => void reload()}>
       <GymHeader />
@@ -53,6 +54,7 @@ export default function MemberHome() {
         )}
       </Loaded>
       <Week />
+      <LogCard />
       <PushCard />
       {owed && <Row tone={owed.status === 'OVERDUE' ? 'danger' : 'lemon'} left={<RowIcon icon={IndianRupee} tone="white" />} title={`${rupees(owed.balance)} ${owed.status === 'OVERDUE' ? 'overdue' : 'to pay'}`} sub={`${owed.plan?.name ?? 'Fee'}, due ${formatDay(owed.dueDate)}. Pay at the front desk.`} onPress={() => router.push('/my-fees')} />}
       {pinned.items.length > 0 && (
