@@ -1,17 +1,23 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { isUuid } from '../common/uuid.js';
 import { parseWith } from '../common/validation/parse-with.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
+import type { Settings } from './notification-policy.js';
 import { EXPO_PUSH_TOKEN } from './notifications.service.js';
 
 const deviceSchema = z.object({
   token: z.string().trim().min(20).max(512).regex(EXPO_PUSH_TOKEN, 'token must be an Expo push token'),
   platform: z.enum(['ios', 'android']),
+  channels: z.boolean().default(false), // the app has the notification channels of notification-policy.ts
 });
+const settingsSchema = z
+  .strictObject(Object.fromEntries(Object.keys(SETTINGS).map((key) => [key, z.boolean().optional()])) as Record<keyof Settings, z.ZodOptional<z.ZodBoolean>>)
+  .refine((s) => Object.values(s).some((v) => v !== undefined), 'Nothing to change');
 const listSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.uuid().optional(), // the id of the last item already shown
@@ -47,13 +53,27 @@ export class NotificationsController {
     return { updated: result.count === 1 };
   }
 
+  @Get('notification-settings')
+  @ApiOperation({ summary: 'What may buzz my phone or arrive by email' })
+  async settings(@CurrentUser() user: AuthUser): Promise<Settings> {
+    return (await this.prisma.notificationSettings.findUnique({ where: { userId: user.id }, select: SETTINGS_SELECT })) ?? SETTINGS;
+  }
+
+  @Patch('notification-settings')
+  @ApiOperation({ summary: 'Change what may buzz my phone or arrive by email' })
+  @ApiBody({ schema: { type: 'object', properties: Object.fromEntries(Object.keys(SETTINGS).map((key) => [key, { type: 'boolean' as const }])) } })
+  setSettings(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<Settings> {
+    const change = parseWith(settingsSchema, body);
+    return this.prisma.notificationSettings.upsert({ where: { userId: user.id }, create: { userId: user.id, ...change }, update: change, select: SETTINGS_SELECT });
+  }
+
   @Post('device-tokens')
   async registerDevice(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     const input = parseWith(deviceSchema, body);
     await this.prisma.deviceToken.upsert({
       where: { token: input.token },
-      create: { userId: user.id, token: input.token, platform: input.platform },
-      update: { userId: user.id, platform: input.platform, lastUsedAt: new Date() },
+      create: { userId: user.id, token: input.token, platform: input.platform, channels: input.channels },
+      update: { userId: user.id, platform: input.platform, channels: input.channels, lastUsedAt: new Date() },
     });
     return { registered: true };
   }

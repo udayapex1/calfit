@@ -18,6 +18,9 @@ export const MAX_CAPTION = 500;
 export const MAX_COMMENT = 300;
 // Several comments in a row on one post buzz the phone once in this time. All of them are listed in the app.
 export const COMMENT_PUSH_MINUTES = 60;
+export const LIKE_PUSH_MINUTES = 60;
+// How often a friend's new records and badges are told, for each friend.
+export const FRIEND_POST_HOURS = 20;
 
 export const MAX_REPORTS_PER_DAY = 20;
 

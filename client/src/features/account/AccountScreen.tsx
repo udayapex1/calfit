@@ -1,11 +1,9 @@
-import * as Linking from 'expo-linking'
 import { router } from 'expo-router'
 import { Award, Compass, Eye, Bell, BellOff, Building2, Dumbbell, MapPin, MessageCircle, Smartphone, UserPen, Wallet } from 'lucide-react-native'
-import { useCallback, useEffect, useState } from 'react'
-import { AppState, View } from 'react-native'
+import { useState } from 'react'
+import { View } from 'react-native'
 
 import { useMe } from '@/api/auth'
-import { errorText } from '@/api/errors'
 import { useWhatsappConsent } from '@/api/gyms'
 import { Screen } from '@/components/Screen'
 import { Sheet } from '@/components/Sheet'
@@ -13,32 +11,20 @@ import { Text } from '@/components/Text'
 import { Avatar, Button, Card, Row, RowIcon, Section, Tag } from '@/components/ui'
 import { formatPhone } from '@/lib/format'
 import { ROLE_NAME, useCurrent } from '@/state/current'
-import { toast, toastError } from '@/state/toast'
+import { toast } from '@/state/toast'
 import { color } from '@/theme'
 
 import { DeleteAccountButton } from './DeleteAccount'
-import { pushState, startPush, type PushState } from './push'
 import { SignOutButton } from './SignOutButton'
-
-const PUSH_TEXT: Record<PushState, string> = { on: 'On for this phone', off: 'Off. Tap to turn on', blocked: 'Blocked in the phone settings. Tap to open them', unavailable: 'Not available in this version of the app' }
+import { PUSH_TEXT, usePushState } from './usePushState'
 
 export function AccountScreen({ back }: { back?: boolean }) {
   const { data: me } = useMe()
   const current = useCurrent()
   const member = current?.role === 'MEMBER'
-  const [push, setPush] = useState<PushState | null>(null)
+  const { push } = usePushState()
   const [consent, setConsent] = useState(false)
-  const look = useCallback(() => { pushState().then(setPush, () => setPush('unavailable')) }, [])
-  useEffect(() => {
-    look()
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') look() })
-    return () => sub.remove()
-  }, [look])
   const save = useWhatsappConsent(current?.gymId ?? '', (on) => { setConsent(false); toast(on ? 'WhatsApp reminders are on' : 'WhatsApp reminders are off') })
-  const pressPush = () => {
-    if (push === 'off') startPush(true).then(setPush, (e: unknown) => toastError(errorText(e)))
-    if (push === 'blocked') void Linking.openSettings()
-  }
   if (!me) return null
   return (
     <Screen back={back} title={back ? 'Account' : 'You'}>
@@ -59,7 +45,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
         {!member && <Row left={<RowIcon icon={Dumbbell} />} title="Your training" sub="Workouts, records and leaderboard" onPress={() => router.push('/profile')} />}
         {!member && <Row left={<RowIcon icon={Compass} />} title="Friends" sub="Find people and see their activity" onPress={() => router.push('/explore')} />}
         <Row left={<RowIcon icon={Eye} />} title="What you share" sub="Activity, check-ins, search and blocked people" onPress={() => router.push('/sharing')} />
-        {push && <Row left={<RowIcon icon={push === 'on' ? Bell : BellOff} />} title="Notifications" sub={PUSH_TEXT[push]} chevron={push === 'off' || push === 'blocked'} onPress={push === 'off' || push === 'blocked' ? pressPush : undefined} />}
+        <Row left={<RowIcon icon={push === 'on' ? Bell : BellOff} />} title="Notifications" sub={push === 'on' ? 'On your phone and by email' : push ? PUSH_TEXT[push] : undefined} onPress={() => router.push('/notification-settings')} />
       </Section>
       {member && (
         <Section title={current.gymName}>

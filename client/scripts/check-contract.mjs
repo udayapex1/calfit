@@ -115,6 +115,8 @@ const TYPES = {
   'POST /gyms/{gymId}/broadcasts/{broadcastId}/unpin': 'Broadcast',
   'GET /users/me/notifications': 'Page<AppNotification>',
   'PATCH /users/me/notifications/{notificationId}/read': '{ updated: boolean }',
+  'GET /users/me/notification-settings': 'NotificationSettings',
+  'PATCH /users/me/notification-settings': 'NotificationSettings',
   'POST /users/me/device-tokens': '{ registered: true }',
   'DELETE /users/me/device-tokens': '{ removed: boolean }',
 }

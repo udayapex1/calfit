@@ -347,6 +347,8 @@ export interface AppNotification {
   readAt: Instant | null
   createdAt: Instant
 }
+/** What may buzz the phone or arrive by email. The list in the app always has everything. */
+export interface NotificationSettings { pushFriends: boolean; pushGym: boolean; pushFees: boolean; pushReminders: boolean; emailFees: boolean; emailGym: boolean; emailFriends: boolean }
 
 // Workouts, records and the leaderboard
 

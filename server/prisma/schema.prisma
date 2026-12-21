@@ -179,6 +179,8 @@ enum NotificationType {
   TRAINER_INVITE
   TRIAL_ENDING
   STREAK_REMINDER
+  FRIEND_POST // a friend set a record or earned a badge
+  PAYMENT_RECEIVED // the gym recorded a payment
   CHEER // a friend sent encouragement
   LIFT_REVIEWED // a trainer or owner confirmed or declined a personal record
 }
@@ -291,6 +293,7 @@ model User {
   cheersSent       Cheer[]               @relation("CheerFrom")
   cheersReceived   Cheer[]               @relation("CheerTo")
   notifications    Notification[]
+  notificationSettings NotificationSettings?
   workoutPlans     WorkoutPlan[]
   dietPlans        DietPlan[]
   plansAssigned    PlanAssignment[]
@@ -339,6 +342,8 @@ model DeviceToken {
   userId     String   @db.Uuid
   token      String   @unique // Expo push token
   platform   String
+  // The app made the channels of notification-policy.ts. Android shows nothing for a channel that the phone lacks.
+  channels   Boolean  @default(false)
   createdAt  DateTime @default(now())
   lastUsedAt DateTime @default(now())
 
@@ -1096,6 +1101,23 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, readAt])
   @@map("notifications")
+}
+
+// What may buzz the phone or arrive by email. No row means everything is on. The list in the app always has everything.
+model NotificationSettings {
+  userId          String    @id @db.Uuid
+  pushFriends     Boolean   @default(true)
+  pushGym         Boolean   @default(true)
+  pushFees        Boolean   @default(true)
+  pushReminders   Boolean   @default(true)
+  emailFees       Boolean   @default(true)
+  emailGym        Boolean   @default(true)
+  emailFriends    Boolean   @default(true)
+  followerEmailAt DateTime? // the last daily email about new followers
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
 }
 
 model Broadcast {

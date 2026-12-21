@@ -8,13 +8,15 @@ const item = (over: Partial<NotificationInput> = {}): NotificationInput => ({
 });
 const tokenOf = (n: number | string) => `ExponentPushToken[${n}]`;
 
-function setup(devices: Array<{ userId: string; token: string }> = [], accessToken: string | undefined = 'expo-secret') {
+interface Extra { settings?: Array<Record<string, unknown>>; people?: Array<{ id: string; email: string }> }
+function setup(devices: Array<{ userId: string; token: string; channels?: boolean }> = [], accessToken: string | undefined = 'expo-secret', { settings = [], people }: Extra = {}) {
   const createMany = vi.fn(async (_args: { data: unknown[] }) => ({ count: 1 }));
   const findMany = vi.fn(async () => devices);
   const deleteMany = vi.fn(async () => ({ count: 1 }));
-  const prisma = { notification: { createMany }, deviceToken: { findMany, deleteMany } };
-  const service = new NotificationsService(prisma as never, { get: () => accessToken } as never);
-  return { service, createMany, findMany, deleteMany };
+  const prisma = { notification: { createMany }, deviceToken: { findMany, deleteMany }, notificationSettings: { findMany: async () => settings }, user: { findMany: async () => people ?? [] } };
+  const emails = { enabled: !!people, send: vi.fn(async () => undefined) };
+  const service = new NotificationsService(prisma as never, { get: () => accessToken } as never, emails as never);
+  return { service, emails, createMany, findMany, deleteMany };
 }
 
 function stubExpo(reply: (messages: Array<Record<string, unknown>>) => Response | Promise<Response>) {
@@ -109,5 +111,61 @@ describe('NotificationsService', () => {
     await service.flush();
     expect(batches[0]![0]!.body).toBe(`${'💪'.repeat(239)}…`);
     expect(createMany.mock.calls[0]![0].data[0]).toMatchObject({ body });
+  });
+
+  it('asks for a pop-up, through a channel only where the phone has it, and quietly about friends at night', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const batches = stubExpo(ok);
+      const { service } = setup([{ userId: 'u1', token: tokenOf('new'), channels: true }, { userId: 'u1', token: tokenOf('old'), channels: false }]);
+      const like = item({ type: 'LIKE', tag: 'like-1', image: 'https://x/y.jpg' });
+      vi.setSystemTime(new Date('2026-12-20T16:29:00Z')); // 21:59 in India
+      await service.dispatch([like]);
+      await service.flush();
+      vi.setSystemTime(new Date('2026-12-20T16:30:00Z')); // 22:00
+      await service.dispatch([like, item()]);
+      await service.flush();
+      vi.setSystemTime(new Date('2026-12-21T02:30:00Z')); // 08:00
+      await service.dispatch([like]);
+      await service.flush();
+      expect(batches.map((b) => b.map((m) => [m.channelId, m.priority, m.sound]))).toEqual([
+        [['friends', 'high', 'default'], [undefined, 'high', 'default']],
+        [['quiet', 'normal', undefined], [undefined, 'normal', undefined], ['gym', 'high', 'default'], [undefined, 'high', 'default']],
+        [['friends', 'high', 'default'], [undefined, 'high', 'default']],
+      ]);
+      expect(batches[0]![0]).toMatchObject({ tag: 'like-1', richContent: { image: 'https://x/y.jpg' } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('respects the switches of each person, and emails only what has a text for it', async () => {
+    const batches = stubExpo(ok);
+    const on = { pushFriends: true, pushGym: true, pushFees: true, pushReminders: true, emailFees: true, emailGym: true, emailFriends: true };
+    const { service, emails } = setup(
+      [{ userId: 'u1', token: tokenOf(1) }, { userId: 'u2', token: tokenOf(2) }],
+      'expo-secret',
+      { settings: [{ ...on, userId: 'u1', pushFees: false }, { ...on, userId: 'u2', emailFees: false }], people: [{ id: 'u1', email: 'a@x.in' }, { id: 'u2', email: 'b@x.in' }] },
+    );
+    const fee = (userId: string) => item({ userId, type: 'FEE_REMINDER', title: 'Fee due', email: 'Please pay' });
+    await service.dispatch([fee('u1'), fee('u2'), item({ userId: 'u1' })]);
+    await service.flush();
+    expect(batches.flat().map((m) => [m.to, m.title])).toEqual([[tokenOf(2), 'Fee due'], [tokenOf(1), 'Approved']]);
+    expect(emails.send).toHaveBeenCalledExactlyOnceWith([{ userId: 'u1', to: 'a@x.in', subject: 'Fee due', text: 'Please pay', switch: 'emailFees' }]);
+  });
+
+  it('reads the receipts after a while: names what went wrong and forgets dead phones', async () => {
+    stubExpo((messages) => Response.json({ data: messages.map((_, i) => ({ status: 'ok', id: `t${i}` })) }));
+    const { service, deleteMany } = setup([1, 2].map((n) => ({ userId: 'u1', token: tokenOf(n) })));
+    await service.dispatch([item()]);
+    await service.flush();
+    const asked = stubExpo(() => Response.json({ data: { t0: { status: 'error', details: { error: 'InvalidCredentials' } }, t1: { status: 'error', details: { error: 'DeviceNotRegistered' } } } }));
+    await service.checkReceipts();
+    expect(asked).toEqual([]);
+    await service.checkReceipts(Date.now() + 16 * 60_000);
+    await service.checkReceipts(Date.now() + 16 * 60_000);
+    expect(asked).toEqual([{ ids: ['t0', 't1'] }]);
+    expect(JSON.stringify(logs)).toContain('InvalidCredentials 1, DeviceNotRegistered 1');
+    expect(deleteMany).toHaveBeenCalledWith({ where: { token: { in: [tokenOf(2)] } } });
   });
 });

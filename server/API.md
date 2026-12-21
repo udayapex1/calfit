@@ -39,6 +39,8 @@ Versioned REST API for the CALFIT gym management app. Default local base URL: `h
 | GET | `/users/me/check-ins` | Own check-in history |
 | GET | `/users/me/notifications` | Own notifications, newest first (`limit`, `cursor`) |
 | PATCH | `/users/me/notifications/:notificationId/read` | Mark a notification as read |
+| GET | `/users/me/notification-settings` | What reaches me |
+| PATCH | `/users/me/notification-settings` | Change what reaches me |
 | POST | `/users/me/device-tokens` | Register an Expo push token (`token`, `platform`) |
 | DELETE | `/users/me/device-tokens` | Remove an Expo push token; call before logout |
 

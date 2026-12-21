@@ -172,6 +172,7 @@ export class BroadcastsService {
       type: 'BROADCAST' as const,
       title: dto.title,
       body: dto.body,
+      ...(dto.pin ? { email: dto.body } : {}), // pinned is how an owner says that it matters
       gymId,
       data: { gymId, broadcastId: broadcast.broadcastId },
     })));

@@ -37,6 +37,9 @@ export function configureE2eEnvironment(): string {
     STREAK_REMINDERS_JOB_ENABLED: 'false',
     // Blank means unset: e2e runs never push to real devices, even if the developer's .env has a token.
     EXPO_ACCESS_TOKEN: '',
+    // Never a real inbox either.
+    RESEND_API_KEY: '',
+    EMAIL_FROM: '',
     ADMIN_API_KEY: E2E_ADMIN_API_KEY,
     // Never the developer's own Cloudinary account: a stand-in on this computer (test/photos-and-comments.e2e-spec.ts starts it).
     CLOUDINARY_CLOUD_NAME: 'e2e-cloud',

@@ -2088,6 +2088,9 @@ on("DELETE", "/users/me", ({ me, body }) => {
   for (const [t, s] of db.sessions) if ((s.userId ?? s) === me.id) db.sessions.delete(t);
   Object.assign(me, { googleSub: null, email: null, phone: null, username: null, name: "Deleted account" });
 });
+const notifyOf = (me) => (me.notify ??= { pushFriends: true, pushGym: true, pushFees: true, pushReminders: true, emailFees: true, emailGym: true, emailFriends: true });
+on("GET", "/users/me/notification-settings", ({ me }) => notifyOf(me));
+on("PATCH", "/users/me/notification-settings", ({ me, body }) => Object.assign(notifyOf(me), body));
 on("POST", "/users/me/device-tokens", () => ({ registered: true }));
 on("DELETE", "/users/me/device-tokens", () => ({ removed: true }));
 

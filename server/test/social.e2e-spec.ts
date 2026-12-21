@@ -470,7 +470,7 @@ describe('blocking and reporting', () => {
     await bench(b, 100);
     for (const p of await feed(a)) await put(a, `/posts/${p.postId}/like`);
     await post(a, `/people/${b.id}/cheer`, { kind: 'PROUD' });
-    expect(await prisma.notification.count({ where: { userId: b.id } })).toBe(3); // follow, like, cheer
+    expect(await prisma.notification.count({ where: { userId: b.id } })).toBe(4); // follow, record, like, cheer
     expect((await api('DELETE', '/users/me', { token: a.token, body: { confirm: 'DELETE' } })).status).toBe(204);
     expect(await prisma.notification.count({ where: { userId: b.id } })).toBe(0);
     expect((await feed(b)).map((i) => [i.isMine, i.likesCount])).toEqual([[true, 0]]);

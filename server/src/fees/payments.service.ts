@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { istDateString } from '../common/profile/age.js';
+import { formatReminderDate } from '../fee-reminders/reminder-send.service.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import { isUuid } from '../common/uuid.js';
 import { GymAccessService } from '../gyms/gym-access.service.js';
 import { conflict } from '../gyms/gym-errors.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { feeChanged, feeNotFound, fieldError, paymentNotFound } from './fee-errors.js';
 import { loadFeeDetail } from './fee-reader.js';
@@ -43,6 +45,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: GymAccessService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async record(
@@ -127,7 +130,33 @@ export class PaymentsService {
       }),
     );
 
-    return this.result(gymId, feeId, paymentId);
+    const result = await this.result(gymId, feeId, paymentId);
+    await this.tellMember(gymId, fee.gymMemberId, result);
+    return result;
+  }
+
+  // The amount is only in the email and in the app: a push can show on a locked screen.
+  private async tellMember(gymId: string, memberId: string, { payment, fee }: PaymentResult): Promise<void> {
+    if (!this.notifications) return;
+    const member = await this.prisma.gymMember.findUnique({
+      where: { id: memberId },
+      select: { userId: true, status: true, gym: { select: { name: true } }, user: { select: { status: true } } },
+    });
+    if (!member?.userId || member.status !== 'ACTIVE' || member.user?.status !== 'ACTIVE') return;
+    const rupees = (amount: number) => formatRupees(toPaise(amount));
+    await this.notifications.dispatch([
+      {
+        userId: member.userId,
+        type: 'PAYMENT_RECEIVED',
+        title: `${member.gym.name} received your payment`,
+        body: `Receipt ${payment.receiptNo}. Tap to see it.`,
+        email:
+          `${member.gym.name} recorded your payment.\n\nAmount: ${rupees(payment.amount)}\nReceipt: ${payment.receiptNo}\n` +
+          `Paid on: ${formatReminderDate(istDateString(new Date(payment.paidAt)))}\nFor: ${fee.plan?.name ?? 'Fee'}\nStill to pay: ${rupees(fee.balance)}`,
+        gymId,
+        data: { gymId, feeId: fee.feeId },
+      },
+    ]);
   }
 
   // Adds a NEGATIVE entry with its own receipt number (X-000001...) and a required reason.

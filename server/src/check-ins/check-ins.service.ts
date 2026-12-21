@@ -168,12 +168,12 @@ export class CheckInsService {
       });
       return recorded;
     });
-    const [streak] = await Promise.all([this.streaks.myStreak(memberUserId), this.share(memberUserId, result)]);
+    const [streak] = await Promise.all([this.streaks.myStreak(memberUserId), this.share(memberUserId, result, true)]);
     return { checkIn: toView(result.checkIn), streak, newBadges: result.newBadges };
   }
 
-  private share(userId: string, result: { checkIn: CheckInRecord; newBadges: BadgeView[] }): Promise<void> {
-    return this.posts.checkIn(userId, result.checkIn, result.newBadges.map((b) => b.code));
+  private share(userId: string, result: { checkIn: CheckInRecord; newBadges: BadgeView[] }, byGym = false): Promise<void> {
+    return this.posts.checkIn(userId, result.checkIn, result.newBadges.map((b) => b.code), byGym);
   }
 
   // The owner voids a check-in of today or the previous 7 days, with a reason. The streak is recalculated.

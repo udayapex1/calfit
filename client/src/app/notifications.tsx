@@ -1,16 +1,17 @@
-import { Bell, ClipboardList, Dumbbell, Flame, Heart, IndianRupee, Megaphone, MessageCircle, PartyPopper, UserPlus, type LucideIcon } from 'lucide-react-native'
+import { router } from 'expo-router'
+import { Award, Bell, ClipboardList, Dumbbell, Flame, Heart, IndianRupee, Megaphone, MessageCircle, PartyPopper, Settings, UserPlus, type LucideIcon } from 'lucide-react-native'
 import { View } from 'react-native'
 
 import { useMarkRead, useNotifications } from '@/api/notices'
 import type { AppNotification } from '@/api/types'
 import { ListScreen } from '@/components/Screen'
 import { Text } from '@/components/Text'
-import { Card, RowIcon } from '@/components/ui'
+import { Card, IconButton, RowIcon } from '@/components/ui'
 import { openNotification } from '@/features/account/push'
 import { ago } from '@/lib/dates'
 import { color } from '@/theme'
 
-const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame, LIFT_REVIEWED: Dumbbell, FOLLOW: UserPlus, FOLLOW_REQUEST: UserPlus, LIKE: Heart, COMMENT: MessageCircle, CHEER: PartyPopper }
+const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame, LIFT_REVIEWED: Dumbbell, FOLLOW: UserPlus, FOLLOW_REQUEST: UserPlus, LIKE: Heart, COMMENT: MessageCircle, FRIEND_POST: Dumbbell, JOIN_REQUEST: UserPlus, PAYMENT_RECEIVED: IndianRupee, BADGE_EARNED: Award, CHEER: PartyPopper }
 
 export default function Notifications() {
   const list = useNotifications()
@@ -18,7 +19,7 @@ export default function Notifications() {
   const open = (n: AppNotification) => { if (!n.readAt) read.mutate(n.id); openNotification(n.type, n.data) }
   return (
     <ListScreen
-      back title="Notifications" list={list} keyOf={(n) => n.id}
+      back title="Notifications" right={<IconButton icon={Settings} label="Choose what you get" onPress={() => router.push('/notification-settings')} />} list={list} keyOf={(n) => n.id}
       empty={{ icon: Bell, title: 'You are all caught up', text: 'Notices, new plans and reminders show up here.' }}
       row={(n) => (
         <Card tone={n.readAt ? 'white' : 'lav'} label={`${n.readAt ? '' : 'Unread. '}${n.title}. ${n.body ?? ''}`} onPress={() => open(n)} style={{ flexDirection: 'row', gap: 12, padding: 14 }}>

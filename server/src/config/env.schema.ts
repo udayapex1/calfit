@@ -69,6 +69,16 @@ const envObjectSchema = z
     CLOUDINARY_API_URL: z.url().default('https://api.cloudinary.com'),
     CLOUDINARY_DELIVERY_URL: z.url().default('https://res.cloudinary.com'),
 
+    // --- Email (Resend) ---
+    // The first two are needed. Without them no email is sent.
+    RESEND_API_KEY: blankAsUnset(z.string().trim().min(1)),
+    EMAIL_FROM: blankAsUnset(z.string().trim().min(3)), // CALFIT <name@domain>, on a domain verified at Resend
+    EMAIL_REPLY_TO: blankAsUnset(z.string().trim().min(3)),
+    RESEND_API_URL: z.url().default('https://api.resend.com'), // only to point tests at a stand-in
+    // This server's own address, for the link that stops emails. Render sets the second one by itself.
+    PUBLIC_URL: blankAsUnset(z.string().trim().min(1)),
+    RENDER_EXTERNAL_URL: blankAsUnset(z.string().trim().min(1)),
+
     // --- WhatsApp ---
     // disabled: nothing is ever sent. console: development and tests only; logs one masked line instead of sending.
     // Real providers are added here when one is chosen.

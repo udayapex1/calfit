@@ -12,6 +12,8 @@ The noticeboard, in-app notifications, push tokens and WhatsApp fee reminders. G
 | [`DELETE /gyms/{gymId}/broadcasts/{broadcastId}`](#delete-gymsgymidbroadcastsbroadcastid-delete-a-broadcast) | Delete a broadcast | Owner of the gym |
 | [`GET /users/me/notifications`](#get-usersmenotifications-my-notifications) | My notifications | Any signed-in user |
 | [`PATCH /users/me/notifications/{notificationId}/read`](#patch-usersmenotificationsnotificationidread-mark-a-notification-as-read) | Mark a notification as read | Any signed-in user |
+| [`GET /users/me/notification-settings`](#get-usersmenotification-settings-what-reaches-me) | What reaches me | Any signed-in user |
+| [`PATCH /users/me/notification-settings`](#patch-usersmenotification-settings-change-what-reaches-me) | Change what reaches me | Any signed-in user |
 | [`POST /users/me/device-tokens`](#post-usersmedevice-tokens-register-for-push) | Register for push | Any signed-in user |
 | [`DELETE /users/me/device-tokens`](#delete-usersmedevice-tokens-stop-push-on-this-device) | Stop push on this device | Any signed-in user |
 | [`GET /gyms/{gymId}/reminders/settings`](#get-gymsgymidreminderssettings-reminder-settings) | Reminder settings | Owner of the gym |
@@ -26,7 +28,7 @@ The noticeboard, in-app notifications, push tokens and WhatsApp fee reminders. G
 - **Method and path:** `POST /api/v1/gyms/{gymId}/broadcasts`
 - **Access:** Owner of the gym.
 - **What it does:** Posts to the noticeboard and notifies every active person except the sender. 10 per gym per IST day; deleting one does not give its place back. 3 can be pinned at a time. There is no edit: delete and send again. Refused in read-only gyms (`GYM_READ_ONLY`) and suspended gyms (`GYM_SUSPENDED`).
-- **Database:** Creates the broadcast and writes `broadcast.created`. Then stores one BROADCAST notification per person and pushes them through Expo when EXPO_ACCESS_TOKEN is set. No WhatsApp.
+- **Database:** Creates the broadcast and writes `broadcast.created`. Then stores one BROADCAST notification per person and pushes them through Expo when EXPO_ACCESS_TOKEN is set. A pinned one also goes out by email. No WhatsApp.
 
 **Request headers**
 
@@ -647,6 +649,62 @@ Exact bodies, one per line, in the order of the table:
 {"statusCode": 403, "error": "Forbidden", "code": "ACCOUNT_DELETED", "message": "This account is no longer available.", "path": "/api/v1/users/me/notifications/16fd2706-8baf-433b-82eb-8c7fada847da/read", "timestamp": "2026-12-13T16:17:36.825Z", "requestId": "0e646908-c430-4c43-ba36-76d39e24c2d2"}
 ```
 
+## GET /users/me/notification-settings: What reaches me
+
+What may buzz the phone or arrive by email. Everything is on until it is switched off, and the list in the app always has everything.
+
+| Switch | Covers |
+|---|---|
+| `pushFriends` | FOLLOW, FOLLOW_REQUEST, LIKE, COMMENT, CHEER, FRIEND_POST. From 22:00 to 08:00 IST these arrive without a sound or pop-up |
+| `pushGym` | BROADCAST, NEW_PLAN, JOIN_REQUEST (to owners), JOIN_APPROVED, LIFT_REVIEWED |
+| `pushFees` | FEE_REMINDER, PAYMENT_RECEIVED |
+| `pushReminders` | STREAK_REMINDER, BADGE_EARNED |
+| `emailFees` | Fee reminders and receipts |
+| `emailGym` | Approved membership and pinned notices |
+| `emailFriends` | New followers and requests not yet seen in the app, in one email an evening |
+
+Likes of one post share one notification ("Aman and 4 others like your post") and push at most once an hour; comments on one post likewise push once an hour. Emails need `RESEND_API_KEY` and `EMAIL_FROM` on the server, and end with a link (`/email/stop/...`) that turns their switch off without signing in.
+
+**Success response** `200 OK`
+
+```json
+{
+  "pushFriends": true,
+  "pushGym": true,
+  "pushFees": true,
+  "pushReminders": true,
+  "emailFees": true,
+  "emailGym": true,
+  "emailFriends": true
+}
+```
+
+## PATCH /users/me/notification-settings: Change what reaches me
+
+Any of the switches. Errors: `VALIDATION_FAILED` (400) for an unknown field or an empty body.
+
+**Request body**
+
+```json
+{
+  "pushFriends": false
+}
+```
+
+**Success response** `200 OK`
+
+```json
+{
+  "pushFriends": false,
+  "pushGym": true,
+  "pushFees": true,
+  "pushReminders": true,
+  "emailFees": true,
+  "emailGym": true,
+  "emailFriends": true
+}
+```
+
 ## POST /users/me/device-tokens: Register for push
 
 - **Method and path:** `POST /api/v1/users/me/device-tokens`
@@ -672,6 +730,7 @@ Exact bodies, one per line, in the order of the table:
 |---|---|---|---|---|
 | `token` | string | Yes | none | 20 to 512 characters: `ExponentPushToken[` or `ExpoPushToken[`, characters, `]` |
 | `platform` | string | Yes | none | `ios` or `android` |
+| `channels` | boolean | No | false | `true` when the app has made the Android channels `friends`, `gym`, `fees`, `reminders` and `quiet`. Without it pushes use the default channel |
 
 Unknown fields are ignored.
 
@@ -685,7 +744,8 @@ Content-Type: application/json
 
 {
   "token": "ExponentPushToken[xK3mP9vQ2wR7tY5uN8bL1c]",
-  "platform": "android"
+  "platform": "android",
+  "channels": true
 }
 ```
 

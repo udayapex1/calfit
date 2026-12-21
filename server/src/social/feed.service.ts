@@ -7,6 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { PrismaService } from '../prisma/prisma.service.js';
 import { postSelect, toPost } from './post-view.js';
 import { noticeSince } from './people.service.js';
+import { LIKE_PUSH_MINUTES } from './social.constants.js';
 import { postNotFound } from './social-errors.js';
 import type { FeedQuery, PageQuery } from './social.schemas.js';
 import { followingFeed, gymFeed, visiblePosts } from './visibility.js';
@@ -87,22 +88,34 @@ export class FeedService {
     };
   }
 
-  // In the app only: a like is not worth a push. Liking, unliking and liking again tells once.
+  // One line for all likes of a post, which grows until it is read: "Aman and 4 others like your post". It buzzes the
+  // phone once in a while, not for every heart. Liking, unliking and liking again tells once.
   private async tellAuthor(me: string, authorId: string, postId: string): Promise<void> {
-    const told = await this.prisma.notification.findFirst({
-      where: {
-        userId: authorId,
-        type: 'LIKE',
-        createdAt: { gte: noticeSince() },
-        AND: [{ data: { path: ['postId'], equals: postId } }, { data: { path: ['userId'], equals: me } }],
-      },
-      select: { id: true },
+    const latest = await this.prisma.notification.findFirst({
+      where: { userId: authorId, type: 'LIKE', createdAt: { gte: noticeSince() }, data: { path: ['postId'], equals: postId } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, readAt: true, data: true },
     });
-    if (told) return;
-    const who = await this.prisma.user.findUnique({ where: { id: me }, select: { name: true } });
-    await this.notifications.dispatch(
-      [{ userId: authorId, type: 'LIKE', title: `${who?.name ?? 'Someone'} likes your post`, body: 'Tap to see it.', data: { postId, userId: me } }],
-      { push: false },
-    );
+    const before = (latest?.data ?? {}) as { userId?: string; pushedAt?: string };
+    if (before.userId === me) return;
+    const [who, likes] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: me }, select: { name: true, avatarUrl: true } }),
+      this.prisma.like.count({ where: { postId, userId: { not: authorId }, user: { status: 'ACTIVE' } } }),
+    ]);
+    const now = new Date();
+    const push = !before.pushedAt || now.getTime() - Date.parse(before.pushedAt) > LIKE_PUSH_MINUTES * 60_000;
+    const others = likes - 1;
+    const item = {
+      userId: authorId,
+      type: 'LIKE' as const,
+      title: `${who?.name ?? 'Someone'}${others > 0 ? ` and ${others} other${others > 1 ? 's' : ''} like` : ' likes'} your post`,
+      body: 'Tap to see it.',
+      image: who?.avatarUrl,
+      tag: `like-${postId}`,
+      data: { postId, userId: me, pushedAt: push ? now.toISOString() : before.pushedAt! },
+    };
+    if (!latest || latest.readAt) return this.notifications.dispatch([item], { push });
+    await this.prisma.notification.updateMany({ where: { id: latest.id }, data: { title: item.title, data: item.data, createdAt: now } });
+    if (push) this.notifications.push([item]);
   }
 }

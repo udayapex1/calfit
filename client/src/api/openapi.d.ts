@@ -1452,6 +1452,24 @@ export interface paths {
         patch: operations["NotificationsController_markRead"];
         trace?: never;
     };
+    "/api/v1/users/me/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What may buzz my phone or arrive by email */
+        get: operations["NotificationsController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change what may buzz my phone or arrive by email */
+        patch: operations["NotificationsController_setSettings"];
+        trace?: never;
+    };
     "/api/v1/users/me/device-tokens": {
         parameters: {
             query?: never;
@@ -1463,6 +1481,24 @@ export interface paths {
         put?: never;
         post: operations["NotificationsController_registerDevice"];
         delete: operations["NotificationsController_unregisterDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email/stop/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page that asks before stopping a kind of email */
+        get: operations["EmailController_ask"];
+        put?: never;
+        /** Stop a kind of email */
+        post: operations["EmailController_stop"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6158,6 +6194,52 @@ export interface operations {
             };
         };
     };
+    NotificationsController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_setSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pushFriends?: boolean;
+                    pushGym?: boolean;
+                    pushFees?: boolean;
+                    pushReminders?: boolean;
+                    emailFees?: boolean;
+                    emailGym?: boolean;
+                    emailFriends?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     NotificationsController_registerDevice: {
         parameters: {
             query?: never;
@@ -6180,6 +6262,44 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmailController_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmailController_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

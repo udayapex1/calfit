@@ -135,6 +135,7 @@ export class ReminderPushService {
           title: TITLES[type],
           // No amount: a push can show on a locked screen.
           body: `Your fee at ${name} ${verb} due on ${formatReminderDate(dueDate)}.`,
+          email: `Your fee at ${name} ${verb} due on ${formatReminderDate(dueDate)}.\n\nPlease pay at the front desk. If you have paid already, the gym may not have recorded it yet.`,
           data: { gymId, feeId },
         });
       }

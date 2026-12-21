@@ -10,6 +10,7 @@ import { Platform } from 'react-native'
 import { queryClient } from '@/api/query'
 import { registerDevice, removeDevice } from '@/api/notices'
 import type { Me, NotificationData } from '@/api/types'
+import { CHANNELS } from '@/lib/channels'
 import { createRegistrar } from '@/lib/push-registrar'
 import { HOME } from '@/state/current'
 import { useWorkspace } from '@/state/workspace'
@@ -23,7 +24,7 @@ const supported = Platform.OS !== 'web' && Device.isDevice && !!projectId && !is
   && (Platform.OS !== 'android' || Constants.expoConfig?.extra?.androidPush === true)
 
 if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) })
+  Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) })
 }
 
 export async function pushState(): Promise<PushState> {
@@ -32,10 +33,17 @@ export async function pushState(): Promise<PushState> {
   return p.granted ? 'on' : p.canAskAgain ? 'off' : 'blocked'
 }
 
+/** HIGH is what makes Android show a pop-up over other apps. */
+async function makeChannels() {
+  const { HIGH, LOW } = Notifications.AndroidImportance
+  for (const { id, loud, ...c } of CHANNELS) await Notifications.setNotificationChannelAsync(id, { ...c, importance: loud ? HIGH : LOW, ...(loud ? { vibrationPattern: [0, 200, 120, 200] } : { sound: null }) })
+  await Notifications.deleteNotificationChannelAsync('default').catch(() => undefined) // the quiet one of earlier versions
+}
+
 /** Registers this phone. Asks for permission only when `ask` is set. */
 export async function startPush(ask: boolean): Promise<PushState> {
   if (!supported) return 'unavailable'
-  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Gym updates', importance: Notifications.AndroidImportance.DEFAULT })
+  if (Platform.OS === 'android') await makeChannels()
   let state = await pushState()
   if (state === 'off' && ask) { await Notifications.requestPermissionsAsync(); state = await pushState() }
   if (state !== 'on') return state
@@ -64,19 +72,21 @@ export async function stopPush() {
 export function openNotification(type: string | undefined, data: NotificationData | null) {
   const me = queryClient.getQueryData<Me>(['me'])
   // Between people, so no gym comes into it.
-  if (type === 'FOLLOW' || type === 'FOLLOW_REQUEST' || type === 'CHEER' || type === 'LIKE' || type === 'COMMENT') {
-    if ((type === 'LIKE' || type === 'COMMENT') && data?.postId) return router.navigate({ pathname: '/posts/[id]', params: { id: data.postId } })
+  if (type === 'FOLLOW' || type === 'FOLLOW_REQUEST' || type === 'CHEER' || type === 'LIKE' || type === 'COMMENT' || type === 'FRIEND_POST') {
+    if ((type === 'LIKE' || type === 'COMMENT' || type === 'FRIEND_POST') && data?.postId) return router.navigate({ pathname: '/posts/[id]', params: { id: data.postId } })
     const id = data?.userId
     return id ? router.navigate({ pathname: '/people/[id]', params: { id } }) : router.navigate('/notifications')
   }
+  if (type === 'BADGE_EARNED') return router.navigate('/streak')
   const roles = me?.gyms.filter((g) => g.gymId === data?.gymId && g.status === 'ACTIVE') ?? []
   // Plans and fees belong to the member role, also for someone who owns or trains at the same gym.
   const forMember = type !== 'BROADCAST'
   const current = useWorkspace.getState().selected
-  const target = roles.find((g) => g.role === 'MEMBER' && forMember) ?? roles.find((g) => g.gymId === current?.gymId && g.role === current.role) ?? roles[0]
+  const target = (type === 'JOIN_REQUEST' ? roles.find((g) => g.role === 'OWNER') : undefined) ?? roles.find((g) => g.role === 'MEMBER' && forMember) ?? roles.find((g) => g.gymId === current?.gymId && g.role === current.role) ?? roles[0]
   if (!target) return router.navigate('/notifications')
   useWorkspace.getState().select({ gymId: target.gymId, role: target.role })
-  if (type === 'FEE_REMINDER' && target.role === 'MEMBER') return router.navigate('/my-fees')
+  if ((type === 'FEE_REMINDER' || type === 'PAYMENT_RECEIVED') && target.role === 'MEMBER') return router.navigate('/my-fees')
+  if (type === 'JOIN_REQUEST' && target.role === 'OWNER') return router.navigate('/gym/requests')
   if (type === 'NEW_PLAN' && target.role === 'MEMBER') return router.navigate('/plans')
   if (type === 'STREAK_REMINDER') return router.navigate('/streak')
   if (type === 'LIFT_REVIEWED' && data?.exercise) return router.navigate({ pathname: '/records/[exercise]', params: { exercise: data.exercise } })

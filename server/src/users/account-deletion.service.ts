@@ -72,6 +72,7 @@ export class AccountDeletionService {
         await tx.session.deleteMany(own);
         await tx.deviceToken.deleteMany(own);
         await tx.notification.deleteMany(own);
+        await tx.notificationSettings.deleteMany(own);
         await tx.parentalConsent.deleteMany(own);
         await tx.streakEvent.deleteMany(own);
         await tx.userBadge.deleteMany(own);
@@ -84,7 +85,7 @@ export class AccountDeletionService {
         await tx.cheer.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
         // What others were told about this person carries the name.
         await tx.notification.deleteMany({
-          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'COMMENT', 'CHEER'] }, data: { path: ['userId'], equals: userId } },
+          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'COMMENT', 'CHEER', 'FRIEND_POST', 'JOIN_REQUEST'] }, data: { path: ['userId'], equals: userId } },
         });
         await tx.mute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } });
         await tx.comment.deleteMany({ where: { authorId: userId } });

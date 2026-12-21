@@ -103,7 +103,7 @@ export class WritingService {
         where: { userId: post.authorId, type: 'COMMENT', createdAt: { gte: since }, data: { path: ['postId'], equals: postId } },
       });
       await this.notifications.dispatch(
-        [{ userId: post.authorId, type: 'COMMENT', title: `${myself.name ?? 'Someone'} commented on your post`, body, data: { postId, userId: me, commentId: row.id } }],
+        [{ userId: post.authorId, type: 'COMMENT', title: `${myself.name ?? 'Someone'} commented on your post`, body, image: row.author.avatarUrl, data: { postId, userId: me, commentId: row.id } }],
         { push: told === 0 },
       );
     }

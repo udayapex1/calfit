@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
+
 import { request } from './client'
-import { gymPath, usePages, useWrite, type BodyOf } from './query'
-import type { AppNotification, Broadcast } from './types'
+import { gymPath, queryClient, usePages, useWrite, type BodyOf } from './query'
+import type { AppNotification, Broadcast, NotificationSettings } from './types'
 
 type Fail = { onFail?: (e: unknown) => boolean | void }
 
@@ -17,5 +19,10 @@ const inbox = ['me-notifications']
 export const useNotifications = () => usePages<AppNotification>(inbox, '/users/me/notifications')
 export const useMarkRead = () => useWrite<string, { updated: boolean }>({ run: (id) => request(`/users/me/notifications/${id}/read`, { method: 'PATCH' }), refresh: [inbox], onFail: () => true })
 
-export const registerDevice = (token: string, platform: 'ios' | 'android') => request('/users/me/device-tokens', { method: 'POST', body: { token, platform } })
+export const registerDevice = (token: string, platform: 'ios' | 'android') => request('/users/me/device-tokens', { method: 'POST', body: { token, platform, channels: true } })
 export const removeDevice = (token: string) => request('/users/me/device-tokens', { method: 'DELETE', body: { token }, timeoutMs: 6000 })
+
+const settings = ['me-notification-settings']
+export const useNotificationSettings = () => useQuery({ queryKey: settings, queryFn: ({ signal }) => request<NotificationSettings>('/users/me/notification-settings', { signal }) })
+export const useSetNotifications = () =>
+  useWrite<Partial<NotificationSettings>, NotificationSettings>({ run: (body) => request('/users/me/notification-settings', { method: 'PATCH', body }), onDone: (r) => queryClient.setQueryData(settings, r) })

@@ -200,7 +200,27 @@ export class JoinRequestsService {
       throw error;
     }
 
+    if (!autoApprove) await this.tellOwners(userId, gym);
     return { gymId: gym.id, gymName: gym.name, status, autoApproved: autoApprove };
+  }
+
+  private async tellOwners(userId: string, gym: { id: string; name: string }): Promise<void> {
+    if (!this.notifications) return;
+    const [person, owners] = await Promise.all([
+      this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, avatarUrl: true } }),
+      this.prisma.gymMember.findMany({ where: { gymId: gym.id, role: 'OWNER', status: 'ACTIVE', userId: { not: null } }, select: { userId: true } }),
+    ]);
+    await this.notifications.dispatch(
+      owners.map((o) => ({
+        userId: o.userId!,
+        type: 'JOIN_REQUEST' as const,
+        title: 'New join request',
+        body: `${person.name ?? 'Someone'} wants to join ${gym.name}.`,
+        image: person.avatarUrl,
+        gymId: gym.id,
+        data: { gymId: gym.id, userId },
+      })),
+    );
   }
 
   async list(
@@ -285,12 +305,14 @@ export class JoinRequestsService {
       });
     });
 
-    if (approve && row.userId) {
-      await this.notifications?.dispatch([{
+    if (approve && row.userId && this.notifications) {
+      const { name: gymName } = await this.prisma.gym.findUniqueOrThrow({ where: { id: gymId }, select: { name: true } });
+      await this.notifications.dispatch([{
         userId: row.userId,
         type: 'JOIN_APPROVED',
         title: 'Gym membership approved',
-        body: 'Your request to join the gym was approved.',
+        body: `You are now a member of ${gymName}.`,
+        email: `You are now a member of ${gymName}.\n\nYou can check in with the code at the front desk, log workouts and see your plans and fees in the app.`,
         gymId,
         data: { gymId, memberId: row.id },
       }]);

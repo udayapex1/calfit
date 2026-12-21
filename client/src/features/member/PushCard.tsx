@@ -24,7 +24,7 @@ export function PushCard() {
   const turnOn = () => startPush(true).then((state) => { close(); if (state === 'on') toast('Notifications are on') }, (e: unknown) => toastError(errorText(e)))
   return (
     <Card tone="rose" style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', gap: 12 }}><BellRing size={24} color={color.ink} /><View style={{ flex: 1 }}><Text v="strong">Hear from your gym</Text><Text v="small">Notices, new plans, fee reminders, and a nudge before your streak ends.</Text></View></View>
+      <View style={{ flexDirection: 'row', gap: 12 }}><BellRing size={24} color={color.ink} /><View style={{ flex: 1 }}><Text v="strong">Turn on notifications</Text><Text v="small">Know when friends follow, like or comment, and never miss a notice, a fee or your streak.</Text></View></View>
       <View style={{ flexDirection: 'row', gap: 8 }}><Button small label="Turn on" onPress={() => void turnOn()} /><Button small label="Not now" variant="soft" onPress={close} /></View>
     </Card>
   )

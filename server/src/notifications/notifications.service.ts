@@ -1,20 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Cron } from '@nestjs/schedule';
 import type { Env } from '../config/env.schema.js';
 import type { NotificationType } from '../generated/prisma/client.js';
+import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { categoryOf, EMAIL_SWITCH, isQuiet, PUSH_SWITCH, SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
+import type { Settings } from './notification-policy.js';
 
-// In-app notifications, and push through Expo when EXPO_ACCESS_TOKEN is set.
+// In-app notifications, push through Expo when EXPO_ACCESS_TOKEN is set, and email for some (see EmailService).
 //
 // Call this only after the primary write has committed. The in-app row is stored first; push then runs in the
 // background, so neither a slow nor a failing provider can delay or fail a gym operation. Nothing here throws.
 // Logs hold counts only: no tokens, names or message text.
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+export const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
 export const EXPO_PUSH_TOKEN = /^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/;
 const EXPO_BATCH_SIZE = 100; // Expo's limit per request
 const EXPO_TIMEOUT_MS = 8_000;
+const RECEIPT_AFTER_MS = 15 * 60_000; // when Google and Apple have answered Expo
+const RECEIPTS_KEPT = 5_000;
 const PUSH_BODY_MAX = 240; // Expo refuses payloads over 4 KB; the app shows the full text
 
 export interface NotificationInput {
@@ -24,6 +31,10 @@ export interface NotificationInput {
   body: string;
   gymId?: string;
   data?: Record<string, string>;
+  // Also sent by email, with the title as its subject. An email has room for what a locked screen must not show.
+  email?: string;
+  image?: string | null; // shown next to the push
+  tag?: string; // a newer push with the same tag takes the place of the older one
 }
 
 // The notifications row for one item.
@@ -40,17 +51,19 @@ export const toNotificationRow = (item: NotificationInput) => ({
 export class NotificationsService implements OnModuleDestroy {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly pending = new Set<Promise<void>>();
+  private readonly tickets = new Map<string, { token: string; at: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
+    private readonly emails: EmailService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
     await this.flush();
   }
 
-  // Stores the items in-app, then pushes them in the background. push: false is for things not worth a buzz.
+  // Stores the items in-app, then pushes and emails them in the background. push: false is for things not worth a buzz.
   async dispatch(items: readonly NotificationInput[], { push = true }: { push?: boolean } = {}): Promise<void> {
     if (items.length === 0) return;
     try {
@@ -62,17 +75,16 @@ export class NotificationsService implements OnModuleDestroy {
     if (push) this.push(items);
   }
 
-  // Push only, for callers that have stored the in-app rows in their own transaction.
+  // Push and email only, for callers that have stored the in-app rows in their own transaction.
   push(items: readonly NotificationInput[]): void {
     if (items.length === 0) return;
     const accessToken = this.config.get('EXPO_ACCESS_TOKEN', { infer: true });
-    if (!accessToken) {
-      this.logger.debug(`Push is not configured; ${items.length} notification(s) stay in-app only`);
-      return;
-    }
-    const job: Promise<void> = this.send(items, accessToken)
+    if (!accessToken) this.logger.debug(`Push is not configured; ${items.length} notification(s) are not pushed`);
+    const mail = this.emails.enabled && items.some((item) => item.email);
+    if (!accessToken && !mail) return;
+    const job: Promise<void> = this.deliver(items, accessToken, mail)
       .catch((error: unknown) => {
-        this.logger.warn(`Push delivery failed; notifications stay available in-app: ${errorName(error)}`);
+        this.logger.warn(`Push or email delivery failed; notifications stay available in-app: ${errorName(error)}`);
       })
       .finally(() => this.pending.delete(job));
     this.pending.add(job);
@@ -83,22 +95,56 @@ export class NotificationsService implements OnModuleDestroy {
     await Promise.all(this.pending);
   }
 
+  private async deliver(items: readonly NotificationInput[], accessToken: string | undefined, mail: boolean): Promise<void> {
+    const userIds = [...new Set(items.map((item) => item.userId))];
+    const rows = await this.prisma.notificationSettings.findMany({ where: { userId: { in: userIds } }, select: { userId: true, ...SETTINGS_SELECT } });
+    const settings = new Map<string, Settings>(rows.map((row) => [row.userId, row]));
+    const allows = (item: NotificationInput, key: keyof Settings) => (settings.get(item.userId) ?? SETTINGS)[key];
+    await Promise.all([
+      accessToken ? this.send(items.filter((item) => allows(item, PUSH_SWITCH[categoryOf(item.type)])), accessToken) : undefined,
+      mail ? this.email(items.filter((item) => item.email && allows(item, EMAIL_SWITCH[categoryOf(item.type)]))) : undefined,
+    ]);
+  }
+
+  private async email(items: readonly NotificationInput[]): Promise<void> {
+    const people = await this.prisma.user.findMany({
+      where: { id: { in: items.map((item) => item.userId) }, status: 'ACTIVE', email: { not: null } },
+      select: { id: true, email: true },
+    });
+    const address = new Map(people.map((p) => [p.id, p.email!]));
+    await this.emails.send(
+      items.flatMap((item) => {
+        const to = address.get(item.userId);
+        return to ? [{ userId: item.userId, to, subject: item.title, text: item.email!, switch: EMAIL_SWITCH[categoryOf(item.type)] }] : [];
+      }),
+    );
+  }
+
   private async send(items: readonly NotificationInput[], accessToken: string): Promise<void> {
+    if (items.length === 0) return;
     const devices = await this.prisma.deviceToken.findMany({
       where: { userId: { in: [...new Set(items.map((item) => item.userId))] } },
-      select: { userId: true, token: true },
+      select: { userId: true, token: true, channels: true },
     });
-    const messages = items.flatMap((item) =>
-      devices
+    const now = new Date();
+    const messages = items.flatMap((item) => {
+      const category = categoryOf(item.type);
+      const quiet = isQuiet(category, now);
+      return devices
         .filter((device) => device.userId === item.userId && EXPO_PUSH_TOKEN.test(device.token))
         .map((device) => ({
           to: device.token,
           title: item.title,
           body: truncate(item.body),
-          sound: 'default',
+          // Without this, Android holds a message back until the phone wakes up.
+          priority: quiet ? ('normal' as const) : ('high' as const),
+          ...(quiet ? {} : { sound: 'default' }),
+          ...(device.channels ? { channelId: quiet ? 'quiet' : category } : {}),
+          ...(item.image ? { richContent: { image: item.image } } : {}),
+          ...(item.tag ? { tag: item.tag, collapseId: item.tag } : {}),
           data: { ...item.data, type: item.type },
-        })),
-    );
+        }));
+    });
 
     const dead: string[] = [];
     for (let offset = 0; offset < messages.length; offset += EXPO_BATCH_SIZE) {
@@ -115,8 +161,10 @@ export class NotificationsService implements OnModuleDestroy {
           continue;
         }
         // One ticket per message, in order. HTTP 200 can still carry per-device errors.
-        const errors = ticketErrors(await response.json().catch(() => null));
-        if (errors.size > 0) this.logger.warn(`Expo rejected ${errors.size} of ${batch.length} push message(s)`);
+        const reply: unknown = await response.json().catch(() => null);
+        this.keepTickets(reply, batch.map((m) => m.to));
+        const errors = ticketErrors(reply);
+        if (errors.size > 0) this.logger.warn(`Expo rejected ${errors.size} of ${batch.length} push message(s): ${codes(errors.values())}`);
         for (const [index, code] of errors) {
           const token = batch[index]?.to;
           if (code === 'DeviceNotRegistered' && token) dead.push(token);
@@ -125,9 +173,52 @@ export class NotificationsService implements OnModuleDestroy {
         this.logger.warn(`A push batch failed: ${errorName(error)}`); // the next batch is still tried
       }
     }
-    // The app was uninstalled or its token replaced: Expo asks senders to stop using these.
-    if (dead.length > 0) await this.prisma.deviceToken.deleteMany({ where: { token: { in: dead } } });
+    await this.forget(dead);
   }
+
+  // The app was uninstalled or its token replaced: Expo asks senders to stop using these.
+  private async forget(tokens: string[]): Promise<void> {
+    if (tokens.length > 0) await this.prisma.deviceToken.deleteMany({ where: { token: { in: tokens } } });
+  }
+
+  private keepTickets(reply: unknown, tokens: string[]): void {
+    const tickets = (reply as { data?: unknown } | null)?.data;
+    if (!Array.isArray(tickets)) return;
+    tickets.forEach((ticket: { id?: unknown } | null, i) => {
+      if (typeof ticket?.id === 'string' && tokens[i] && this.tickets.size < RECEIPTS_KEPT) this.tickets.set(ticket.id, { token: tokens[i], at: Date.now() });
+    });
+  }
+
+  // A ticket only says that Expo took the message. Whether Google or Apple did, for example with a wrong Firebase key,
+  // shows in the receipt some time later. Kept in memory: after a restart the next messages tell the same.
+  @Cron('0 */5 * * * *', { name: 'push-receipts', waitForCompletion: true })
+  async checkReceipts(now = Date.now()): Promise<void> {
+    const due = [...this.tickets].filter(([, t]) => t.at <= now - RECEIPT_AFTER_MS).slice(0, 1000);
+    const accessToken = this.config.get('EXPO_ACCESS_TOKEN', { infer: true });
+    if (due.length === 0 || !accessToken) return;
+    for (const [id] of due) this.tickets.delete(id);
+    try {
+      const response = await fetch(EXPO_RECEIPTS_URL, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ ids: due.map(([id]) => id) }),
+        signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
+      });
+      const receipts = ((await response.json()) as { data?: Record<string, { status?: string; details?: { error?: string } }> }).data ?? {};
+      const failed = due.flatMap(([id, { token }]) => (receipts[id]?.status === 'error' ? [{ token, code: receipts[id].details?.error ?? 'UNKNOWN' }] : []));
+      if (failed.length > 0) this.logger.warn(`${failed.length} of ${due.length} push message(s) did not arrive: ${codes(failed.map((f) => f.code))}`);
+      await this.forget(failed.filter((f) => f.code === 'DeviceNotRegistered').map((f) => f.token));
+    } catch (error) {
+      this.logger.warn(`Push receipts could not be read: ${errorName(error)}`);
+    }
+  }
+}
+
+// "DeviceNotRegistered 2, InvalidCredentials 1"
+function codes(all: Iterable<string>): string {
+  const counts = new Map<string, number>();
+  for (const code of all) counts.set(code, (counts.get(code) ?? 0) + 1);
+  return [...counts].map(([code, n]) => `${code} ${n}`).join(', ');
 }
 
 // Message index -> error code, for the tickets that failed.

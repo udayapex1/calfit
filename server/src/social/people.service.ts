@@ -174,8 +174,8 @@ export class PeopleService {
     const added = await this.prisma.follow.createMany({ data: [{ followerId: me, followingId: userId, status }], skipDuplicates: true });
     if (added.count === 1) {
       const name = myself.name ?? 'Someone';
-      if (status === 'PENDING') await this.tell(userId, 'FOLLOW_REQUEST', me, 'New follow request', `${name} wants to follow you.`, true);
-      else await this.tell(userId, 'FOLLOW', me, 'New follower', `${name} follows you now.`, false);
+      if (status === 'PENDING') await this.tell(userId, 'FOLLOW_REQUEST', me, 'New follow request', `${name} wants to follow you.`);
+      else await this.tell(userId, 'FOLLOW', me, 'New follower', `${name} follows you now.`);
     }
     return this.personView(me, userId);
   }
@@ -213,7 +213,7 @@ export class PeopleService {
     if (changed.count === 0) throw followRequestNotFound();
     if (accept) {
       const myself = await this.prisma.user.findUniqueOrThrow({ where: { id: me }, select: { name: true } });
-      await this.tell(userId, 'FOLLOW', me, 'Follow request accepted', `You follow ${myself.name ?? 'them'} now.`, false);
+      await this.tell(userId, 'FOLLOW', me, 'Follow request accepted', `You follow ${myself.name ?? 'them'} now.`);
     }
     return this.personView(me, userId);
   }
@@ -341,11 +341,13 @@ export class PeopleService {
   }
 
   // Following, unfollowing and following again tells once.
-  private async tell(to: string, type: NotificationType, me: string, title: string, body: string, push: boolean): Promise<void> {
+  private async tell(to: string, type: NotificationType, me: string, title: string, body: string): Promise<void> {
     const told = await this.prisma.notification.findFirst({
       where: { userId: to, type, title, createdAt: { gte: noticeSince() }, data: { path: ['userId'], equals: me } },
       select: { id: true },
     });
-    if (!told) await this.notifications.dispatch([{ userId: to, type, title, body, data: { userId: me } }], { push });
+    if (told) return;
+    const who = await this.prisma.user.findUnique({ where: { id: me }, select: { avatarUrl: true } });
+    await this.notifications.dispatch([{ userId: to, type, title, body, image: who?.avatarUrl, data: { userId: me } }]);
   }
 }

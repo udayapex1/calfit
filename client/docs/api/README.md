@@ -1,6 +1,6 @@
 # CALFIT API reference
 
-This reference covers all 145 endpoints of the CALFIT backend. It is for engineers who build apps or integrations on the API.
+This reference covers all 147 endpoints of the CALFIT backend. It is for engineers who build apps or integrations on the API.
 
 The example requests and responses were captured on 13 December 2026 from a running server with test data. Errors marked † could not be reproduced there and were written from the source code. Secrets in headers are shown as `<accessToken>` and `<ADMIN_API_KEY>`.
 
@@ -478,7 +478,7 @@ These can happen on any route, so the endpoint pages do not repeat them.
 | [`POST /gyms/{gymId}/fees/{feeId}/waive`](07-fees-and-ledger.md#post-gymsgymidfeesfeeidwaive-waive-the-balance) | Waive the balance |
 | [`GET /gyms/{gymId}/membership/fees`](07-fees-and-ledger.md#get-gymsgymidmembershipfees-my-fees) | My fees |
 
-### 8. Broadcasts, notifications and fee reminders (14 endpoints)
+### 8. Broadcasts, notifications and fee reminders (16 endpoints)
 
 | Endpoint | Purpose |
 |---|---|
@@ -488,6 +488,8 @@ These can happen on any route, so the endpoint pages do not repeat them.
 | [`DELETE /gyms/{gymId}/broadcasts/{broadcastId}`](08-broadcasts-and-notifications.md#delete-gymsgymidbroadcastsbroadcastid-delete-a-broadcast) | Delete a broadcast |
 | [`GET /users/me/notifications`](08-broadcasts-and-notifications.md#get-usersmenotifications-my-notifications) | My notifications |
 | [`PATCH /users/me/notifications/{notificationId}/read`](08-broadcasts-and-notifications.md#patch-usersmenotificationsnotificationidread-mark-a-notification-as-read) | Mark a notification as read |
+| [`GET /users/me/notification-settings`](08-broadcasts-and-notifications.md#get-usersmenotification-settings-what-reaches-me) | What reaches me |
+| [`PATCH /users/me/notification-settings`](08-broadcasts-and-notifications.md#patch-usersmenotification-settings-change-what-reaches-me) | Change what reaches me |
 | [`POST /users/me/device-tokens`](08-broadcasts-and-notifications.md#post-usersmedevice-tokens-register-for-push) | Register for push |
 | [`DELETE /users/me/device-tokens`](08-broadcasts-and-notifications.md#delete-usersmedevice-tokens-stop-push-on-this-device) | Stop push on this device |
 | [`GET /gyms/{gymId}/reminders/settings`](08-broadcasts-and-notifications.md#get-gymsgymidreminderssettings-reminder-settings) | Reminder settings |
