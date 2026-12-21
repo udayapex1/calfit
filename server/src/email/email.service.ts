@@ -5,6 +5,7 @@ import { isUuid } from '../common/uuid.js';
 import type { Env } from '../config/env.schema.js';
 import { EMAIL_SWITCH } from '../notifications/notification-policy.js';
 import { emailHtml, emailText } from './email-template.js';
+import type { Letter } from './email-template.js';
 
 const BATCH_SIZE = 100; // Resend's limit per request
 const TIMEOUT_MS = 10_000;
@@ -17,7 +18,7 @@ export interface Email {
   userId: string;
   to: string;
   subject: string;
-  text: string;
+  letter: Letter;
   switch: EmailSwitch; // what "Stop these emails" turns off
 }
 
@@ -54,7 +55,7 @@ export class EmailService {
     if (sent < emails.length) this.logger.warn(`${emails.length - sent} of ${emails.length} email(s) were not sent`);
   }
 
-  private message({ userId, to, subject, text, switch: kind }: Email) {
+  private message({ userId, to, subject, letter, switch: kind }: Email) {
     const stop = this.stopUrl(userId, kind);
     const replyTo = this.config.get('EMAIL_REPLY_TO', { infer: true });
     return {
@@ -62,8 +63,8 @@ export class EmailService {
       to: [to],
       ...(replyTo ? { reply_to: replyTo } : {}),
       subject: subject.replace(/\s+/g, ' ').slice(0, 200),
-      html: emailHtml(subject, text, stop),
-      text: emailText(text, stop),
+      html: emailHtml(letter, stop),
+      text: emailText(letter, stop),
       ...(stop ? { headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
     };
   }

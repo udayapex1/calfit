@@ -150,9 +150,17 @@ export class PaymentsService {
         type: 'PAYMENT_RECEIVED',
         title: `${member.gym.name} received your payment`,
         body: `Receipt ${payment.receiptNo}. Tap to see it.`,
-        email:
-          `${member.gym.name} recorded your payment.\n\nAmount: ${rupees(payment.amount)}\nReceipt: ${payment.receiptNo}\n` +
-          `Paid on: ${formatReminderDate(istDateString(new Date(payment.paidAt)))}\nFor: ${fee.plan?.name ?? 'Fee'}\nStill to pay: ${rupees(fee.balance)}`,
+        email: {
+          look: 'paid',
+          from: `${member.gym.name} received`,
+          title: rupees(payment.amount),
+          rows: [
+            ['Receipt', payment.receiptNo],
+            ['Paid on', formatReminderDate(istDateString(new Date(payment.paidAt)))],
+            ['For', fee.plan?.name ?? 'Fee'],
+            ['Still to pay', rupees(fee.balance)],
+          ],
+        },
         gymId,
         data: { gymId, feeId: fee.feeId },
       },

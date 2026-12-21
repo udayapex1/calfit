@@ -252,7 +252,9 @@ describe('what reaches a phone', () => {
     expect(JSON.stringify(pushes.filter((x) => x.to === tokenOf(m)))).not.toMatch(/1,?000/); // a locked screen
     const letters = await mailed('gm');
     expect(letters.map((l) => l.subject)).toEqual(['Gym membership approved', `${gym.name} received your payment`, 'Closed early']);
-    expect(letters[1]!.text).toMatch(/Amount: .*1,?000[\s\S]*Receipt: R-/);
+    expect(letters[1]!.text).toMatch(/received\n.*1,?000[\s\S]*Receipt: R-/);
+    expect(letters.map((l) => /email\/(?!logo)(\w+)\.png/.exec(l.html)?.[1])).toEqual(['welcome', 'paid', 'notice']);
+    expect(letters[2]!.html).toContain(`Notice from ${gym.name}`);
   });
 
   it('only what a person left on, also through the link in an email', async () => {
@@ -270,6 +272,7 @@ describe('what reaches a phone', () => {
     const [letter, ...more] = await mailed('sa');
     expect(more).toEqual([]);
     expect(letter!.subject).toBe('User sb follows you now.');
+    expect(letter!.text).toContain('You have a new follower\n\nUser sb follows you now');
     const path = String(letter!.headers['List-Unsubscribe']).slice(1, -1).replace('https://api.example.com/api/v1', '');
     expect((await api('GET', path)).text).toContain('<button');
     expect((await get(a, '/users/me/notification-settings')).json.emailFriends).toBe(true); // opening it changes nothing

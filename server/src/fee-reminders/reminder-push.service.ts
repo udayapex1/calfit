@@ -43,6 +43,11 @@ const TITLES: Record<FeeReminderType, string> = {
   FEE_REMINDER_DUE: 'Fee due today',
   FEE_REMINDER_OVERDUE: 'Fee overdue',
 };
+const EMAIL_TITLES: Record<FeeReminderType, string> = {
+  FEE_REMINDER_BEFORE: 'Your fee is due soon',
+  FEE_REMINDER_DUE: 'Your fee is due today',
+  FEE_REMINDER_OVERDUE: 'Your fee is overdue',
+};
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -135,7 +140,13 @@ export class ReminderPushService {
           title: TITLES[type],
           // No amount: a push can show on a locked screen.
           body: `Your fee at ${name} ${verb} due on ${formatReminderDate(dueDate)}.`,
-          email: `Your fee at ${name} ${verb} due on ${formatReminderDate(dueDate)}.\n\nPlease pay at the front desk. If you have paid already, the gym may not have recorded it yet.`,
+          email: {
+            look: 'due',
+            from: name,
+            title: EMAIL_TITLES[type],
+            rows: [['Gym', name], ['Due on', formatReminderDate(dueDate)]],
+            note: 'Please pay at the front desk. If you have paid already, the gym may not have recorded it yet.',
+          },
           data: { gymId, feeId },
         });
       }

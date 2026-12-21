@@ -312,7 +312,13 @@ export class JoinRequestsService {
         type: 'JOIN_APPROVED',
         title: 'Gym membership approved',
         body: `You are now a member of ${gymName}.`,
-        email: `You are now a member of ${gymName}.\n\nYou can check in with the code at the front desk, log workouts and see your plans and fees in the app.`,
+        email: {
+          look: 'welcome',
+          from: 'Membership approved',
+          title: `Welcome to ${gymName}`,
+          text: 'You are now a member. In the app you can:',
+          rows: [['Check in', 'Scan the code at the front desk'], ['Train', 'Log workouts and see your plans'], ['Pay', 'See your fees and receipts']],
+        },
         gymId,
         data: { gymId, memberId: row.id },
       }]);

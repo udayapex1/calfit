@@ -147,11 +147,11 @@ describe('NotificationsService', () => {
       'expo-secret',
       { settings: [{ ...on, userId: 'u1', pushFees: false }, { ...on, userId: 'u2', emailFees: false }], people: [{ id: 'u1', email: 'a@x.in' }, { id: 'u2', email: 'b@x.in' }] },
     );
-    const fee = (userId: string) => item({ userId, type: 'FEE_REMINDER', title: 'Fee due', email: 'Please pay' });
+    const fee = (userId: string) => item({ userId, type: 'FEE_REMINDER', title: 'Fee due', email: { look: 'due', from: 'Gym', title: 'Fee due', note: 'Please pay' } });
     await service.dispatch([fee('u1'), fee('u2'), item({ userId: 'u1' })]);
     await service.flush();
     expect(batches.flat().map((m) => [m.to, m.title])).toEqual([[tokenOf(2), 'Fee due'], [tokenOf(1), 'Approved']]);
-    expect(emails.send).toHaveBeenCalledExactlyOnceWith([{ userId: 'u1', to: 'a@x.in', subject: 'Fee due', text: 'Please pay', switch: 'emailFees' }]);
+    expect(emails.send).toHaveBeenCalledExactlyOnceWith([{ userId: 'u1', to: 'a@x.in', subject: 'Fee due', letter: { look: 'due', from: 'Gym', title: 'Fee due', note: 'Please pay' }, switch: 'emailFees' }]);
   });
 
   it('reads the receipts after a while: names what went wrong and forgets dead phones', async () => {

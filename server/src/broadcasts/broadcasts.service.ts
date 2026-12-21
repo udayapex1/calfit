@@ -167,12 +167,14 @@ export class BroadcastsService {
       });
       return toBroadcastView(created, now);
     });
+    // Pinned is how an owner says that it matters, so it also goes out by email.
+    const gym = dto.pin ? await this.prisma.gym.findUnique({ where: { id: gymId }, select: { name: true } }) : null;
     await this.notifications?.dispatch(recipientUserIds.map((userId) => ({
       userId,
       type: 'BROADCAST' as const,
       title: dto.title,
       body: dto.body,
-      ...(dto.pin ? { email: dto.body } : {}), // pinned is how an owner says that it matters
+      ...(gym ? { email: { look: 'notice' as const, from: `Notice from ${gym.name}`, title: dto.title, text: dto.body } } : {}),
       gymId,
       data: { gymId, broadcastId: broadcast.broadcastId },
     })));

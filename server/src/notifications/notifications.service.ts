@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import type { Env } from '../config/env.schema.js';
 import type { NotificationType } from '../generated/prisma/client.js';
+import type { Letter } from '../email/email-template.js';
 import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { categoryOf, EMAIL_SWITCH, isQuiet, PUSH_SWITCH, SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
@@ -32,7 +33,7 @@ export interface NotificationInput {
   gymId?: string;
   data?: Record<string, string>;
   // Also sent by email, with the title as its subject. An email has room for what a locked screen must not show.
-  email?: string;
+  email?: Letter;
   image?: string | null; // shown next to the push
   tag?: string; // a newer push with the same tag takes the place of the older one
 }
@@ -115,7 +116,7 @@ export class NotificationsService implements OnModuleDestroy {
     await this.emails.send(
       items.flatMap((item) => {
         const to = address.get(item.userId);
-        return to ? [{ userId: item.userId, to, subject: item.title, text: item.email!, switch: EMAIL_SWITCH[categoryOf(item.type)] }] : [];
+        return to ? [{ userId: item.userId, to, subject: item.title, letter: item.email!, switch: EMAIL_SWITCH[categoryOf(item.type)] }] : [];
       }),
     );
   }

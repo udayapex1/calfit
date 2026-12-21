@@ -49,7 +49,7 @@ export class FollowerDigestService {
       },
       orderBy: { id: 'asc' },
       take: PEOPLE_PER_RUN,
-      select: { id: true, email: true, notifications: { where: news, orderBy: { createdAt: 'desc' }, select: { body: true } } },
+      select: { id: true, email: true, notifications: { where: news, orderBy: { createdAt: 'desc' }, select: { type: true, body: true } } },
     });
     const emails: Email[] = [];
     for (const { id, email, notifications } of people) {
@@ -60,13 +60,26 @@ export class FollowerDigestService {
         data: { followerEmailAt: now },
       });
       if (mine.count === 0) continue;
-      const lines = notifications.slice(0, NAMES).map((n) => n.body ?? '');
-      const more = notifications.length - lines.length;
+      // The body is "Asha follows you now." or "Asha wants to follow you."
+      const shown = notifications.slice(0, NAMES).map((n) => {
+        const did = n.type === 'FOLLOW' ? 'follows you now' : 'wants to follow you';
+        return { name: (n.body ?? '').replace(`${did}.`, '').trim() || 'Someone', did };
+      });
+      const count = notifications.length;
+      const asks = notifications.filter((n) => n.type === 'FOLLOW_REQUEST').length;
+      const what = asks === 0 ? 'new follower' : asks === count ? 'new follow request' : 'new followers and request';
+      const more = count - shown.length;
       emails.push({
         userId: id,
         to: email!,
         subject: notifications.length === 1 ? (notifications[0]!.body ?? 'New on CALFIT') : `${notifications.length} new followers and requests on CALFIT`,
-        text: [...lines, ...(more > 0 ? [`And ${more} more.`] : [])].join('\n'),
+        letter: {
+          look: 'friends',
+          from: 'Your day on CALFIT',
+          title: count === 1 ? `You have a ${what}` : `${count} ${what}s`,
+          people: shown,
+          ...(more > 0 ? { note: `And ${more} more.` } : {}),
+        },
         switch: 'emailFriends',
       });
     }

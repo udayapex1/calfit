@@ -6,7 +6,7 @@ import type { Email } from './email.service.js';
 const USER = '5f0c9d52-6a3e-4c1b-9a51-0d8c1f1f2a11';
 const ENV = { RESEND_API_KEY: 're_secret', EMAIL_FROM: 'CALFIT <no@x.in>', EMAIL_REPLY_TO: 'help@x.in', RESEND_API_URL: 'https://resend.test', OTP_PEPPER: 'p'.repeat(32), PUBLIC_URL: 'https://api.x.in/' };
 const make = (env: Partial<typeof ENV> = ENV) => new EmailService({ get: (key: keyof typeof ENV) => env[key] } as never);
-const email = (over: Partial<Email> = {}): Email => ({ userId: USER, to: 'a@x.in', subject: 'Hi', text: 'One\n\nTwo', switch: 'emailFees', ...over });
+const email = (over: Partial<Email> = {}): Email => ({ userId: USER, to: 'a@x.in', subject: 'Hi', letter: { look: 'due', from: 'Gym', title: 'Hi', text: 'One\n\nTwo' }, switch: 'emailFees', ...over });
 
 let batches: Array<Array<Record<string, unknown>>>;
 let logs: unknown[][];
@@ -37,10 +37,12 @@ describe('EmailService', () => {
   it('escapes what people wrote and links to a working way out', async () => {
     reply(() => 200);
     const service = make();
-    await service.send([email({ subject: 'A <b>\nnotice', text: '<script>x</script>' })]);
+    await service.send([email({ subject: 'A <b>\nnotice', letter: { look: 'notice', from: '<b>Gym', title: 'A <b>', text: '<script>x</script>', rows: [['<b>k', '<b>v']], people: [{ name: '<b>', did: '<b>did' }], note: '<b>n' } })]);
     const [message] = batches[0]!;
     expect(message).toMatchObject({ from: 'CALFIT <no@x.in>', to: ['a@x.in'], reply_to: 'help@x.in', subject: 'A <b> notice' });
-    expect(message!.html).not.toMatch(/<script>|A <b>/);
+    expect(message!.html).not.toMatch(/<script>|A <b>|<b>(Gym|k|v|did|n)|<b><b>/);
+    expect(message!.html).toContain('https://calfit.callora.co.in/email/notice.png');
+    for (const part of ['<b>Gym', '<script>x</script>', '<b>k: <b>v', '<b> <b>did', '<b>n']) expect(message!.text).toContain(part);
     const url = /<(.*)>/.exec((message!.headers as Record<string, string>)['List-Unsubscribe']!)![1]!;
     expect(url).toMatch(/^https:\/\/api\.x\.in\/api\/v1\/email\/stop\//);
     const token = url.split('/').at(-1)!;
