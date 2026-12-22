@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { isUploadAnswer, sign } from './cloudinary.js';
 import type { UploadedPhoto } from './media.schemas.js';
 
-type Purpose = 'POST' | 'AVATAR';
+type Purpose = 'POST' | 'AVATAR' | 'GYM';
 type MediaDb = Pick<Prisma.TransactionClient, 'mediaUpload' | 'postMedia'>;
 
 const MAX_UPLOADS_PER_DAY = 60;
@@ -20,7 +20,8 @@ const CLEAN_BATCH = 100;
 const CLOUDINARY_TIMEOUT_MS = 10_000;
 
 // Never larger than needed on a phone. Cloudinary picks the format and quality for each phone (f_auto, q_auto).
-const SHOWN = { POST: 'c_limit,w_1080,f_auto,q_auto', AVATAR: 'c_fill,g_auto,w_256,h_256,f_auto,q_auto' } as const;
+const SHOWN = { POST: 'c_limit,w_1080,f_auto,q_auto', AVATAR: 'c_fill,g_auto,w_256,h_256,f_auto,q_auto', GYM: 'c_limit,w_1280,f_auto,q_auto' } as const;
+const FOLDER = { POST: 'posts', AVATAR: 'avatars', GYM: 'gyms' } as const;
 
 // Photos go straight from the phone to Cloudinary. This server signs each upload, accepts a photo only with
 // Cloudinary's own signed answer, and deletes photos that are no longer used.
@@ -44,7 +45,7 @@ export class MediaService implements OnModuleDestroy {
     const account = this.account();
     const recent = await this.prisma.mediaUpload.count({ where: { userId, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
     if (recent >= MAX_UPLOADS_PER_DAY) throw tooMany('TOO_MANY_PHOTOS', 'You have uploaded many photos today. Please try again tomorrow.');
-    const publicId = `calfit/${purpose === 'POST' ? 'posts' : 'avatars'}/${randomUUID()}`; // no user id: the link is public
+    const publicId = `calfit/${FOLDER[purpose]}/${randomUUID()}`; // no user id: the link is public
     const signed = {
       allowed_formats: 'jpg,png,webp',
       overwrite: 'false',

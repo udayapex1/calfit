@@ -84,7 +84,7 @@ export function makeGymDb() {
         if (state.gyms.some((g) => g.code === data.code)) throw new FakeUniqueError();
         const row: Row = {
           id: randomUUID(), description: null, address: null, city: null, state: null, pincode: null,
-          checkInRadiusM: 150, timezone: 'Asia/Kolkata', timings: null, logoUrl: null, coverUrl: null,
+          checkInRadiusM: 150, timezone: 'Asia/Kolkata', timings: null, logoUrl: null, coverUrl: null, photos: [],
           isVerified: false, status: 'ACTIVE', createdAt: new Date(), updatedAt: new Date(), ...data,
         };
         state.gyms.push(row);

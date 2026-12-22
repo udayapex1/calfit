@@ -491,6 +491,9 @@ model GymPhoto {
   id        String   @id @default(uuid()) @db.Uuid
   gymId     String   @db.Uuid
   url       String
+  publicId  String? // Cloudinary id, to delete the photo when it is removed
+  width     Int?
+  height    Int?
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 
@@ -889,7 +892,7 @@ model PostMedia {
 model MediaUpload {
   publicId  String    @id
   userId    String    @db.Uuid // plain id
-  purpose   String // POST or AVATAR
+  purpose   String // POST, AVATAR or GYM
   createdAt DateTime  @default(now())
   usedAt    DateTime? // null: uploaded at most, not on a post or profile yet
   deleteAt  DateTime? // a day ahead until it is used, then null until the post or profile photo goes

@@ -68,6 +68,8 @@ export interface Gym {
   timings: Timings | null
   logoUrl: string | null
   coverUrl: string | null
+  /** Added by owners, up to 8. The first is the cover. */
+  photos: GymPhoto[]
   isVerified: boolean
   status: 'ACTIVE' | 'SUSPENDED'
   createdAt: Instant
@@ -78,6 +80,7 @@ export interface Gym {
   pendingJoinRequests?: number
   subscription?: Subscription | null
 }
+export interface GymPhoto { photoId: string; url: string; width: number | null; height: number | null }
 export interface GymPreview {
   name: string
   description: string | null
@@ -86,6 +89,7 @@ export interface GymPreview {
   state: string | null
   logoUrl: string | null
   coverUrl: string | null
+  photos: GymPhoto[]
   isVerified: boolean
   memberCount: number
   myRoles: Role[]

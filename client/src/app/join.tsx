@@ -1,6 +1,7 @@
 import { BadgeCheck, MapPin, Users } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
+import { GymGallery } from '@/features/gym/GymPhotos'
 
 import { refreshMe } from '@/api/auth'
 import { errorText, hasCode } from '@/api/errors'
@@ -54,6 +55,7 @@ export default function Join() {
       {ready && preview.isPending && <Loading rows={1} height={170} />}
       {gym && <>
         <Card tone="lav" style={{ gap: 8, borderRadius: 32 }}>
+          <GymGallery photos={gym.photos ?? []} height={150} />
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}><Tag icon={Users} label={plural(gym.memberCount, 'member')} />{gym.isVerified && <Tag icon={BadgeCheck} label="Verified" />}</View>
           <Text v="title">{gym.name}</Text>
           {(gym.address || gym.city) && <View style={{ flexDirection: 'row', gap: 6 }}><MapPin size={18} color={color.ink} /><Text v="small" style={{ flex: 1 }}>{[gym.address, gym.city, gym.state].filter(Boolean).join(', ')}</Text></View>}

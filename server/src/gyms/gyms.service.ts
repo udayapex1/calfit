@@ -17,6 +17,8 @@ import {
 } from './gym.constants.js';
 import type { CreateGymDto, UpdateGymDto } from './gyms.schemas.js';
 import { addCalendarMonths, effectiveSubscriptionStatus, trialDaysLeft } from './trial.js';
+import { GYM_PHOTO_ORDER, GYM_PHOTO_SELECT, gymPhotoView } from './gym-photos.service.js';
+import type { GymPhotoView } from './gym-photos.service.js';
 
 export interface GymDetail {
   id: string;
@@ -33,6 +35,7 @@ export interface GymDetail {
   timings: unknown;
   logoUrl: string | null;
   coverUrl: string | null;
+  photos: GymPhotoView[];
   isVerified: boolean;
   status: string;
   createdAt: string;
@@ -60,6 +63,7 @@ export interface GymPreview {
   state: string | null;
   logoUrl: string | null;
   coverUrl: string | null;
+  photos: GymPhotoView[];
   isVerified: boolean;
   memberCount: number;
   myRoles: string[]; // ACTIVE roles you already have here (for example OWNER)
@@ -222,6 +226,7 @@ export class GymsService {
         state: true,
         logoUrl: true,
         coverUrl: true,
+        photos: { orderBy: GYM_PHOTO_ORDER, select: GYM_PHOTO_SELECT },
         isVerified: true,
         status: true,
       },
@@ -245,6 +250,7 @@ export class GymsService {
       state: gym.state,
       logoUrl: gym.logoUrl,
       coverUrl: gym.coverUrl,
+      photos: gym.photos.map(gymPhotoView),
       isVerified: gym.isVerified,
       memberCount,
       myRoles: mine.filter((m) => m.status === 'ACTIVE').map((m) => m.role),
@@ -270,6 +276,7 @@ export class GymsService {
         timings: true,
         logoUrl: true,
         coverUrl: true,
+        photos: { orderBy: GYM_PHOTO_ORDER, select: GYM_PHOTO_SELECT },
         isVerified: true,
         status: true,
         createdAt: true,
@@ -303,6 +310,7 @@ export class GymsService {
       timings: gym.timings,
       logoUrl: gym.logoUrl,
       coverUrl: gym.coverUrl,
+      photos: gym.photos.map(gymPhotoView),
       isVerified: gym.isVerified,
       status: gym.status,
       createdAt: gym.createdAt.toISOString(),

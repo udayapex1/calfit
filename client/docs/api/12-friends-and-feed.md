@@ -593,7 +593,7 @@ Same body as for a person.
 
 ## POST /users/me/uploads: Permission to upload a photo
 
-`purpose` is `POST` or `AVATAR`. Send a multipart `POST` to `uploadUrl` with every field as given, plus the photo as `file` (JPG, PNG or WebP, up to 10 MB; scale it down first). That request goes to Cloudinary and carries no token. From its answer, send `public_id`, `version`, `signature`, `width` and `height` with the post or profile photo as shown there. The permission is valid for one hour and one photo. A photo that is not used within a day is deleted. Errors: `TOO_MANY_PHOTOS` (429), `PHOTOS_NOT_AVAILABLE` (503) when the server has no Cloudinary account.
+`purpose` is `POST`, `AVATAR` or `GYM` (a gym photo, see 02-gym-management.md). Send a multipart `POST` to `uploadUrl` with every field as given, plus the photo as `file` (JPG, PNG or WebP, up to 10 MB; scale it down first). That request goes to Cloudinary and carries no token. From its answer, send `public_id`, `version`, `signature`, `width` and `height` with the post or profile photo as shown there. The permission is valid for one hour and one photo. A photo that is not used within a day is deleted. Errors: `TOO_MANY_PHOTOS` (429), `PHOTOS_NOT_AVAILABLE` (503) when the server has no Cloudinary account.
 
 **Request body**
 

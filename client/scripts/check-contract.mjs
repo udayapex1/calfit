@@ -56,6 +56,8 @@ const TYPES = {
   'GET /gyms/preview': 'GymPreview',
   'POST /gyms/join': 'Joined',
   'GET /gyms/{gymId}': 'Gym',
+  'POST /gyms/{gymId}/photos': '{ items: GymPhoto[] }',
+  'DELETE /gyms/{gymId}/photos/{photoId}': '{ items: GymPhoto[] }',
   'PATCH /gyms/{gymId}': 'Gym',
   'GET /gyms/{gymId}/join-requests': 'Page<JoinRequest>',
   'POST /gyms/{gymId}/join-requests/{memberId}/approve': 'JoinDecision',

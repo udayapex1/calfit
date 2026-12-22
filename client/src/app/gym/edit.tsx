@@ -4,6 +4,7 @@ import { goBack, Screen } from '@/components/Screen'
 import { Loaded } from '@/components/States'
 import { AccessBanner, WriteButton } from '@/features/gym/Access'
 import { GymFields, useGymForm } from '@/features/gym/GymForm'
+import { GymPhotoEditor } from '@/features/gym/GymPhotos'
 import { useGymId } from '@/state/current'
 import { toast } from '@/state/toast'
 
@@ -31,6 +32,7 @@ function Edit({ gym }: { gym: Gym }) {
   return (
     <Screen back title="Gym details" footer={<WriteButton label="Save" busy={save.isPending} onPress={submit} />}>
       <AccessBanner />
+      <GymPhotoEditor gymId={gym.id} photos={gym.photos ?? []} />
       <GymFields g={g} />
     </Screen>
   )

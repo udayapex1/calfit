@@ -466,6 +466,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gyms/{gymId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a gym photo (owner)
+         * @description First POST /users/me/uploads with purpose GYM and upload the photo, then send Cloudinary's answer here. Up to 8 photos; the first is the cover. Returns all photos of the gym.
+         */
+        post: operations["GymsController_addPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gyms/{gymId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a gym photo (owner)
+         * @description The photo is deleted. Returns the photos left.
+         */
+        delete: operations["GymsController_removePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get permission to upload a photo
+         * @description Send a multipart POST to uploadUrl with every field as given, plus the photo as "file" (jpg, png or webp, up to 10 MB). Then send public_id, version, signature, width and height of the answer along with the post, profile photo or gym photo, within 20 hours. The permission is valid for one hour and one photo. An unused photo is deleted after a day.
+         */
+        post: operations["MediaController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set my profile photo
+         * @description The photo before it is deleted.
+         */
+        put: operations["MediaController_set"];
+        post?: never;
+        /** Remove my profile photo */
+        delete: operations["MediaController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gyms/{gymId}/members": {
         parameters: {
             query?: never;
@@ -1697,47 +1778,6 @@ export interface paths {
         /** Stop a kind of email */
         post: operations["EmailController_stop"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/me/uploads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Get permission to upload a photo
-         * @description Send a multipart POST to uploadUrl with every field as given, plus the photo as "file" (jpg, png or webp, up to 10 MB). Then send public_id, version, signature, width and height of the answer along with the post or profile photo, within 20 hours. The permission is valid for one hour and one photo. An unused photo is deleted after a day.
-         */
-        post: operations["MediaController_sign"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/me/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set my profile photo
-         * @description The photo before it is deleted.
-         */
-        put: operations["MediaController_set"];
-        post?: never;
-        /** Remove my profile photo */
-        delete: operations["MediaController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3767,6 +3807,177 @@ export interface operations {
             };
             /** @description HOLIDAY_LOCKED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GymsController_addPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    publicId: string;
+                    version: number;
+                    signature: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        };
+        responses: {
+            /** @description { items: [{ photoId, url, width, height }] } */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GYM_FORBIDDEN, GYM_READ_ONLY or GYM_SUSPENDED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_GYM_PHOTOS or PHOTO_NOT_USABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GymsController_removePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { items: [{ photoId, url, width, height }] } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GYM_FORBIDDEN, GYM_READ_ONLY or GYM_SUSPENDED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GYM_NOT_FOUND or GYM_PHOTO_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    purpose: "POST" | "AVATAR" | "GYM";
+                };
+            };
+        };
+        responses: {
+            /** @description { uploadUrl, fields } */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_PHOTOS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHOTOS_NOT_AVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    publicId: string;
+                    version: number;
+                    signature: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        };
+        responses: {
+            /** @description { avatarUrl } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHOTO_NOT_USABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { avatarUrl: null } */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6891,98 +7102,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    MediaController_sign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    purpose: "POST" | "AVATAR";
-                };
-            };
-        };
-        responses: {
-            /** @description { uploadUrl, fields } */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description TOO_MANY_PHOTOS */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description PHOTOS_NOT_AVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    MediaController_set: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    publicId: string;
-                    version: number;
-                    signature: string;
-                    width: number;
-                    height: number;
-                };
-            };
-        };
-        responses: {
-            /** @description { avatarUrl } */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description PHOTO_NOT_USABLE */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    MediaController_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description { avatarUrl: null } */
             200: {
                 headers: {
                     [name: string]: unknown;

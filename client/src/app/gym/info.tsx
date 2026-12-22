@@ -6,6 +6,7 @@ import { Screen } from '@/components/Screen'
 import { Loaded } from '@/components/States'
 import { Text } from '@/components/Text'
 import { Card, Detail, Row, RowIcon, Section } from '@/components/ui'
+import { GymGallery } from '@/features/gym/GymPhotos'
 import { DAY_NAME, periodsText } from '@/features/gym/timings'
 import { relativeDay, todayIST } from '@/lib/dates'
 import { useGymId } from '@/state/current'
@@ -20,6 +21,7 @@ export default function GymInfo() {
     <Screen back title={query.data?.name ?? 'Your gym'} refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); void holidays.refetch() }}>
       <Loaded query={query}>
         {(g) => <>
+          <GymGallery photos={g.photos ?? []} />
           {!!g.description && <Text>{g.description}</Text>}
           <Card><Text v="label">Address</Text><Text>{[g.address, g.city, g.state, g.pincode].filter(Boolean).join(', ') || 'Not added yet'}</Text></Card>
           {g.timings && Object.keys(g.timings).length > 0 && <Section title="Opening hours"><Card>{WEEKDAYS.map((d) => <Detail key={d} label={DAY_NAME[d]} value={periodsText(g.timings?.[d])} />)}</Card></Section>}

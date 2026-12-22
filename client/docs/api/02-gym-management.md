@@ -129,6 +129,7 @@ Content-Type: application/json
   },
   "logoUrl": null,
   "coverUrl": null,
+  "photos": [],
   "isVerified": false,
   "status": "ACTIVE",
   "createdAt": "2026-12-13T16:17:37.949Z",
@@ -259,6 +260,7 @@ Authorization: Bearer <accessToken>
   "state": "Madhya Pradesh",
   "logoUrl": null,
   "coverUrl": null,
+  "photos": [],
   "isVerified": false,
   "memberCount": 0,
   "myRoles": [],
@@ -503,6 +505,7 @@ Authorization: Bearer <accessToken>
   },
   "logoUrl": null,
   "coverUrl": null,
+  "photos": [],
   "isVerified": false,
   "status": "ACTIVE",
   "createdAt": "2026-12-13T16:17:37.949Z",
@@ -567,6 +570,7 @@ Authorization: Bearer <accessToken>
   },
   "logoUrl": null,
   "coverUrl": null,
+  "photos": [],
   "isVerified": false,
   "status": "ACTIVE",
   "createdAt": "2026-12-13T16:17:37.949Z",
@@ -746,6 +750,7 @@ Content-Type: application/json
   },
   "logoUrl": null,
   "coverUrl": null,
+  "photos": [],
   "isVerified": false,
   "status": "ACTIVE",
   "createdAt": "2026-12-13T16:17:37.949Z",
@@ -1508,3 +1513,91 @@ Exact bodies, one per line, in the order of the table:
 {"statusCode": 403, "error": "Forbidden", "code": "GYM_FORBIDDEN", "message": "You do not have permission to do this in this gym.", "path": "/api/v1/gyms/90d5f7c0-62e4-49ab-ba85-d7d50247ffa1/dashboard/trends", "timestamp": "2026-12-13T16:17:48.846Z", "requestId": "6af51e79-a087-4ca7-939f-ded2d3746f4d"}
 {"statusCode": 404, "error": "Not Found", "code": "GYM_NOT_FOUND", "message": "Gym not found.", "path": "/api/v1/gyms/90d5f7c0-62e4-49ab-ba85-d7d50247ffa1/dashboard/trends", "timestamp": "2026-12-13T16:17:48.840Z", "requestId": "7410d0a5-ceec-4de2-8d39-c1788e59f86b"}
 ```
+
+## POST /gyms/{gymId}/photos: Add a gym photo (owner)
+
+- **Method and path:** `POST /api/v1/gyms/{gymId}/photos`
+- **Access:** Owners of the gym. Refused when the gym is read-only or suspended.
+- **What it does:** First get permission with `POST /users/me/uploads` and `{ "purpose": "GYM" }`, upload the photo to Cloudinary, then send Cloudinary's answer here. A gym has up to 8 photos; the first is the cover. Members see them in `GET /gyms/{gymId}`, and people see them in `GET /gyms/preview` before they join. Returns all photos of the gym.
+- **Database:** Writes a gym photo and an audit entry; marks the upload as used.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `Content-Type` | Yes | `application/json` |
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `publicId` | string | Yes | From Cloudinary's answer (`public_id`) |
+| `version` | integer | Yes | From Cloudinary's answer |
+| `signature` | string | Yes | From Cloudinary's answer; proves the photo arrived |
+| `width`, `height` | integer | Yes | From Cloudinary's answer |
+
+**Example request**
+
+```http
+POST /api/v1/gyms/{gymId}/photos HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "publicId": "calfit/gyms/6f1c2a8e-2b3d-4e5f-8a9b-0c1d2e3f4a5b",
+  "version": 1766361600,
+  "signature": "<signature from Cloudinary>",
+  "width": 1600,
+  "height": 1200
+}
+```
+
+**Success response (Photo added) †:** `201 Created`
+
+```json
+{
+  "items": [
+    {
+      "photoId": "0b6f3c1e-5d1a-4c55-9f43-3f6b1f2a9c10",
+      "url": "https://res.cloudinary.com/<cloud>/image/upload/c_limit,w_1280,f_auto,q_auto/v1766361600/calfit/gyms/6f1c2a8e-2b3d-4e5f-8a9b-0c1d2e3f4a5b",
+      "width": 1600,
+      "height": 1200
+    }
+  ]
+}
+```
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `GYM_FORBIDDEN` | Not an owner of this gym |
+| 403 | `GYM_READ_ONLY`, `GYM_SUSPENDED` | The gym cannot be changed |
+| 409 | `TOO_MANY_GYM_PHOTOS` | The gym has 8 photos already |
+| 409 | `PHOTO_NOT_USABLE` | Not uploaded by this person for GYM, already used, or older than 20 hours |
+
+## DELETE /gyms/{gymId}/photos/{photoId}: Remove a gym photo (owner)
+
+- **Method and path:** `DELETE /api/v1/gyms/{gymId}/photos/{photoId}`
+- **Access:** Owners of the gym. Refused when the gym is read-only or suspended.
+- **What it does:** Removes the photo; it is deleted from Cloudinary shortly after. Returns the photos left.
+- **Database:** Deletes the gym photo, marks the upload for deletion, writes an audit entry.
+
+**Request body**: none
+
+**Success response (Photo removed) †:** `200 OK`
+
+```json
+{
+  "items": []
+}
+```
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `GYM_FORBIDDEN` | Not an owner of this gym |
+| 404 | `GYM_PHOTO_NOT_FOUND` | No such photo in this gym |

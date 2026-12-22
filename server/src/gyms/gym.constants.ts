@@ -11,3 +11,5 @@ export const MONTHLY_MESSAGE_ALLOWANCE = 1000;
 export const JOIN_RETRY_AFTER_DAYS = 7;
 
 export const MAX_HOLIDAY_DAYS_AHEAD = 365;
+// Photos an owner can add to the gym. The first one is the cover.
+export const MAX_GYM_PHOTOS = 8;

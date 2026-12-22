@@ -16,6 +16,10 @@ import { ClientInfo } from '../auth/client-info.decorator.js';
 import type { ClientDetails } from '../auth/client-info.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { parseWith } from '../common/validation/parse-with.js';
+import { PHOTO_BODY } from '../media/media.controller.js';
+import { uploadedPhotoSchema } from '../media/media.schemas.js';
+import type { UploadedPhoto } from '../media/media.schemas.js';
+import { GymPhotosService } from './gym-photos.service.js';
 import { GymsService } from './gyms.service.js';
 import { HolidaysService } from './holidays.service.js';
 import { JoinRequestsService } from './join-requests.service.js';
@@ -40,6 +44,7 @@ export class GymsController {
     private readonly gyms: GymsService,
     private readonly joins: JoinRequestsService,
     private readonly holidays: HolidaysService,
+    private readonly photos: GymPhotosService,
   ) {}
 
   @Post()
@@ -289,5 +294,40 @@ export class GymsController {
     @ClientInfo() client: ClientDetails,
   ): Promise<void> {
     await this.holidays.remove(user.id, gymId, holidayId, client.ip);
+  }
+
+  @Post(':gymId/photos')
+  @ApiOperation({
+    summary: 'Add a gym photo (owner)',
+    description:
+      'First POST /users/me/uploads with purpose GYM and upload the photo, then send Cloudinary\'s answer here. Up to 8 photos; ' +
+      'the first is the cover. Returns all photos of the gym.',
+  })
+  @ApiBody({ schema: PHOTO_BODY })
+  @ApiResponse({ status: 201, description: '{ items: [{ photoId, url, width, height }] }' })
+  @ApiResponse({ status: 403, description: 'GYM_FORBIDDEN, GYM_READ_ONLY or GYM_SUSPENDED' })
+  @ApiResponse({ status: 409, description: 'TOO_MANY_GYM_PHOTOS or PHOTO_NOT_USABLE' })
+  async addPhoto(
+    @Param('gymId') gymId: string,
+    @Body({ schema: uploadedPhotoSchema }) body: UploadedPhoto,
+    @CurrentUser() user: AuthUser,
+    @ClientInfo() client: ClientDetails,
+  ) {
+    return this.photos.add(user.id, gymId, body, client.ip);
+  }
+
+  @Delete(':gymId/photos/:photoId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove a gym photo (owner)', description: 'The photo is deleted. Returns the photos left.' })
+  @ApiResponse({ status: 200, description: '{ items: [{ photoId, url, width, height }] }' })
+  @ApiResponse({ status: 403, description: 'GYM_FORBIDDEN, GYM_READ_ONLY or GYM_SUSPENDED' })
+  @ApiResponse({ status: 404, description: 'GYM_NOT_FOUND or GYM_PHOTO_NOT_FOUND' })
+  async removePhoto(
+    @Param('gymId') gymId: string,
+    @Param('photoId') photoId: string,
+    @CurrentUser() user: AuthUser,
+    @ClientInfo() client: ClientDetails,
+  ) {
+    return this.photos.remove(user.id, gymId, photoId, client.ip);
   }
 }

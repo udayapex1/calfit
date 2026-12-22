@@ -201,7 +201,7 @@ const notices = (p: Person, type: string) => prisma.notification.count({ where: 
 const makeFriends = async (a: Person, b: Person) => { await follow(a, b); await follow(b, a); };
 const privately = (p: Person) => patch(p, '/users/me/profile', { privacy: 'PRIVATE' });
 
-async function upload(p: Person, purpose: 'POST' | 'AVATAR' = 'POST'): Promise<Json> {
+async function upload(p: Person, purpose: 'POST' | 'AVATAR' | 'GYM' = 'POST'): Promise<Json> {
   const permit = await post(p, '/users/me/uploads', { purpose });
   expect(permit.status).toBe(201);
   const res = await fetch(permit.json.uploadUrl, { method: 'POST', body: new URLSearchParams({ ...permit.json.fields, file: 'photo' }) });
@@ -293,6 +293,40 @@ describe('written posts', () => {
     expect((await del(a, '/users/me/photo')).json).toEqual({ avatarUrl: null });
     await settle();
     expect(stored.has(two.publicId)).toBe(false);
+  });
+});
+
+describe('gym photos', () => {
+  it('lets owners add up to 8, shows them to members and before joining, and deletes removed ones', async () => {
+    const [owner, member, stranger] = [await adult('ga'), await adult('gb'), await adult('gc')];
+    const gym = await createGym(owner.token, 'Photo Gym');
+    expect(gym.photos).toEqual([]);
+    await activate(owner, gym, member);
+
+    const first = await upload(owner, 'GYM');
+    const added = await post(owner, `/gyms/${gym.id}/photos`, first);
+    expect(added.status).toBe(201);
+    expect(added.json.items).toHaveLength(1);
+    expect(added.json.items[0]).toMatchObject({ width: 1200, height: 900 });
+    expect(added.json.items[0].url).toMatch(/\/calfit\/gyms\//);
+    expect((await post(owner, `/gyms/${gym.id}/photos`, first)).json.code).toBe('PHOTO_NOT_USABLE'); // once only
+    expect((await post(owner, `/gyms/${gym.id}/photos`, await upload(owner, 'POST'))).json.code).toBe('PHOTO_NOT_USABLE'); // wrong purpose
+    expect((await post(member, `/gyms/${gym.id}/photos`, await upload(member, 'GYM'))).json.code).toBe('GYM_FORBIDDEN');
+
+    expect((await get(member, `/gyms/${gym.id}`)).json.photos).toEqual(added.json.items);
+    expect((await get(stranger, `/gyms/preview?code=${gym.code}`)).json.photos).toEqual(added.json.items);
+
+    for (let i = 1; i < 8; i += 1) expect((await post(owner, `/gyms/${gym.id}/photos`, await upload(owner, 'GYM'))).status).toBe(201);
+    expect((await post(owner, `/gyms/${gym.id}/photos`, await upload(owner, 'GYM'))).json.code).toBe('TOO_MANY_GYM_PHOTOS');
+
+    const photoId = added.json.items[0].photoId as string;
+    expect((await del(member, `/gyms/${gym.id}/photos/${photoId}`)).json.code).toBe('GYM_FORBIDDEN');
+    const left = await del(owner, `/gyms/${gym.id}/photos/${photoId}`);
+    expect(left.status).toBe(200);
+    expect(left.json.items).toHaveLength(7);
+    expect((await del(owner, `/gyms/${gym.id}/photos/${photoId}`)).json.code).toBe('GYM_PHOTO_NOT_FOUND');
+    await settle();
+    expect(stored.has(first.publicId)).toBe(false);
   });
 });
 

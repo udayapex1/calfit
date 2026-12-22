@@ -94,6 +94,9 @@ export class AccountDeletionService {
         await tx.mute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } });
         await tx.comment.deleteMany({ where: { authorId: userId } });
         await tx.post.deleteMany({ where: { authorId: userId } });
+        // Gym photos this person added go too, so no gym shows a deleted picture.
+        const gymPhotos = await tx.mediaUpload.findMany({ where: { userId, purpose: 'GYM' }, select: { publicId: true } });
+        if (gymPhotos.length > 0) await tx.gymPhoto.deleteMany({ where: { publicId: { in: gymPhotos.map((p) => p.publicId) } } });
         await tx.mediaUpload.updateMany({ where: { userId }, data: { deleteAt: now } }); // the hourly cleanup deletes the photos
         if (user.phone) await tx.otpRequest.deleteMany({ where: { phone: user.phone } });
 

@@ -33,10 +33,10 @@ export class MediaController {
     summary: 'Get permission to upload a photo',
     description:
       'Send a multipart POST to uploadUrl with every field as given, plus the photo as "file" (jpg, png or webp, up to 10 MB). ' +
-      'Then send public_id, version, signature, width and height of the answer along with the post or profile photo, within 20 ' +
+      'Then send public_id, version, signature, width and height of the answer along with the post, profile photo or gym photo, within 20 ' +
       'hours. The permission is valid for one hour and one photo. An unused photo is deleted after a day.',
   })
-  @ApiBody({ schema: { type: 'object', required: ['purpose'], properties: { purpose: { type: 'string', enum: ['POST', 'AVATAR'] } } } })
+  @ApiBody({ schema: { type: 'object', required: ['purpose'], properties: { purpose: { type: 'string', enum: ['POST', 'AVATAR', 'GYM'] } } } })
   @ApiResponse({ status: 201, description: '{ uploadUrl, fields }' })
   @ApiResponse({ status: 429, description: 'TOO_MANY_PHOTOS' })
   @ApiResponse({ status: 503, description: 'PHOTOS_NOT_AVAILABLE' })

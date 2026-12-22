@@ -1,8 +1,10 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 
+import { uploadPhoto, type PickedPhoto } from '@/features/photos/photo'
+
 import { request } from './client'
 import { gymPath, usePages, useWrite, type BodyOf } from './query'
-import type { Accepted, Dashboard, Gym, GymPreview, Holiday, Joined, JoinDecision, JoinRequest, QuietMember, QuietMembers, Trends } from './types'
+import type { Accepted, Dashboard, Gym, GymPhoto, GymPreview, Holiday, Joined, JoinDecision, JoinRequest, QuietMember, QuietMembers, Trends } from './types'
 
 export type GymInput = BodyOf<'/api/v1/gyms', 'post'>
 export type GymChange = BodyOf<'/api/v1/gyms/{gymId}', 'patch'>
@@ -65,3 +67,14 @@ export const useAddHoliday = (gymId: string, { onDone, onFail }: Fail & { onDone
   useWrite<BodyOf<'/api/v1/gyms/{gymId}/holidays', 'post'>, Holiday>({ gymId, run: (body) => request(gymPath(gymId, '/holidays'), { method: 'POST', body }), refresh: [['gym', gymId, 'holidays']], onDone, onFail })
 export const useRemoveHoliday = (gymId: string, onDone: () => void) =>
   useWrite<string, void>({ gymId, run: (id) => request(gymPath(gymId, `/holidays/${id}`), { method: 'DELETE' }), refresh: [['gym', gymId, 'holidays']], onDone })
+
+// Gym photos: the photo goes to the photo store first, then its proof to our server.
+export const MAX_GYM_PHOTOS = 8
+export const addGymPhoto = async (gymId: string, picked: PickedPhoto) => {
+  const photo = await uploadPhoto(picked, 'GYM')
+  return request<{ items: GymPhoto[] }>(gymPath(gymId, '/photos'), { method: 'POST', body: photo })
+}
+export const useAddGymPhoto = (gymId: string) =>
+  useWrite<PickedPhoto, { items: GymPhoto[] }>({ gymId, run: (picked) => addGymPhoto(gymId, picked), refresh: [['gym', gymId, 'details']] })
+export const useRemoveGymPhoto = (gymId: string) =>
+  useWrite<string, { items: GymPhoto[] }>({ gymId, run: (photoId) => request(gymPath(gymId, `/photos/${encodeURIComponent(photoId)}`), { method: 'DELETE' }), refresh: [['gym', gymId, 'details']] })

@@ -86,6 +86,7 @@ const gym = (name, over = {}) => {
     ),
     logoUrl: null,
     coverUrl: null,
+    photos: [],
     isVerified: false,
     status: "ACTIVE",
     createdAt: iso(),
@@ -922,6 +923,7 @@ on("GET", "/gyms/preview", ({ q, me }) => {
     state: g.state,
     logoUrl: null,
     coverUrl: null,
+    photos: g.photos ?? [],
     isVerified: false,
     memberCount: db.ms.filter(
       (m) => m.gymId === g.id && m.role === "MEMBER" && m.status === "ACTIVE",
@@ -2315,6 +2317,13 @@ const anyPost = (id) => find([...db.posts, ...db.workouts], (y) => (y.workoutId 
 const photoOf = (req) => ({ url: `http://${req.headers.host}/mock-photo.svg`, width: 1200, height: 900 });
 social("POST", "/users/me/uploads", ({ req }) => ({ uploadUrl: `http://${req.headers.host}/mock-upload`, fields: { public_id: uuid() } }));
 social("PUT", "/users/me/photo", ({ me, req }) => ({ avatarUrl: (me.avatarUrl = photoOf(req).url) }));
+on("POST", "/gyms/:gymId/photos", ({ g, req }) => {
+  g.photos ??= [];
+  if (g.photos.length >= 8) throw new Fail(409, "TOO_MANY_GYM_PHOTOS", "A gym can have up to 8 photos. Remove one first.");
+  g.photos.push({ photoId: uuid(), ...photoOf(req) });
+  return [201, { items: g.photos }];
+}, own);
+on("DELETE", "/gyms/:gymId/photos/:photoId", ({ g, p }) => ({ items: (g.photos = (g.photos ?? []).filter((x) => x.photoId !== p.photoId)) }), own);
 social("DELETE", "/users/me/photo", ({ me }) => ({ avatarUrl: (me.avatarUrl = null) }));
 social("POST", "/posts", ({ me, body, req }) => {
   if (!body.caption && !body.photo) throw new Fail(400, "VALIDATION_FAILED");
