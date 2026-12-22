@@ -53,7 +53,7 @@ export default function Login() {
   return (
     <main className="grid min-h-screen place-items-center bg-page p-4">
       <Card className="relative w-full max-w-md overflow-hidden !p-8 text-center">
-        <div className="pointer-events-none absolute -right-10 -top-10 opacity-20"><Mark size={180} /></div>
+        <div className="pointer-events-none absolute -right-16 -top-16 hidden opacity-10 sm:block"><Mark size={180} /></div>
         <div className="relative">
           <Logo size={28} />
           <h1 className="mt-6 text-3xl font-extrabold tracking-tight">Gym owner dashboard</h1>
