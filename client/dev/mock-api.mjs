@@ -414,9 +414,10 @@ note(
 );
 
 // Views
-const BADGES = [7, 14, 30, 60, 100, 200, 365].map((n) => ({
+const BADGE_NAMES = { 3: "Warm Up", 7: "First Week", 14: "Two Weeks", 30: "One Month", 60: "Iron Habit", 100: "Century", 200: "Unstoppable", 365: "One Year", 500: "Legend" };
+const BADGES = [3, 7, 14, 30, 60, 100, 200, 365, 500].map((n) => ({
   code: `STREAK_${n}`,
-  name: `${n} Day Streak`,
+  name: BADGE_NAMES[n],
   description: `Checked in ${n} days in a row`,
   threshold: n,
 }));
@@ -493,6 +494,8 @@ function streak(userId) {
     },
     badges: [...awarded.values()],
     nextBadge: next ? { ...next, daysToGo: next.threshold - n } : null,
+    pause: null,
+    pauseDaysLeft: 7,
   };
 }
 const readOnly = (g) =>
@@ -2088,9 +2091,10 @@ on("DELETE", "/users/me", ({ me, body }) => {
   for (const [t, s] of db.sessions) if ((s.userId ?? s) === me.id) db.sessions.delete(t);
   Object.assign(me, { googleSub: null, email: null, phone: null, username: null, name: "Deleted account" });
 });
-const notifyOf = (me) => (me.notify ??= { pushFriends: true, pushGym: true, pushFees: true, pushReminders: true, emailFees: true, emailGym: true, emailFriends: true });
+const notifyOf = (me) => (me.notify ??= { pushFriends: true, pushGym: true, pushFees: true, pushReminders: true, emailFees: true, emailGym: true, emailFriends: true, emailStreaks: true });
 on("GET", "/users/me/notification-settings", ({ me }) => notifyOf(me));
 on("PATCH", "/users/me/notification-settings", ({ me, body }) => Object.assign(notifyOf(me), body));
+on("POST", "/users/me/notification-settings/test", () => ({ result: "NOT_CONFIGURED", devices: 0, error: null }));
 on("POST", "/users/me/device-tokens", () => ({ registered: true }));
 on("DELETE", "/users/me/device-tokens", () => ({ removed: true }));
 
@@ -2337,6 +2341,72 @@ for (const [method, on] of [["PUT", true], ["DELETE", false]])
   });
 social("DELETE", "/posts/:id", ({ me, p }) => { const x = anyPost(p.id); if (x.userId !== me.id) throw new Fail(404, "POST_NOT_FOUND"); x.hidden = true; });
 many.slice(0, 2).forEach((m, i) => db.follows.push({ from: mem.id, to: m.userId, ok: true }, ...(i ? [] : [{ from: m.userId, to: mem.id, ok: true }])));
+
+// Streaks together and challenges: enough to click through the screens.
+const lite = (u) => ({ userId: u.id, name: u.name, username: u.username, avatarUrl: u.avatarUrl ?? null });
+db.buddies ??= []; db.binvites ??= []; db.challenges ??= [];
+const buddyView = (me, b) => {
+  const other = uid(b.a === me.id ? b.b : b.a);
+  return { buddyId: b.id, partner: lite(other), status: "ALIVE", current: b.current, longest: b.current, endsToday: false, meToday: false, partnerToday: true, since: b.since };
+};
+const pairUp = (x, y) => { const b = { id: uuid(), a: x, b: y, current: 0, since: new Date().toISOString(), on: true }; db.buddies.push(b); return b; };
+social("GET", "/users/me/buddies", ({ me }) => ({
+  items: db.buddies.filter((b) => b.on && (b.a === me.id || b.b === me.id)).map((b) => buddyView(me, b)),
+  incoming: db.binvites.filter((i) => i.to === me.id && i.status === "PENDING").map((i) => ({ inviteId: i.id, person: lite(uid(i.from)), expiresAt: i.expiresAt })),
+  outgoing: db.binvites.filter((i) => i.from === me.id && i.to && i.status === "PENDING").map((i) => ({ inviteId: i.id, person: lite(uid(i.to)), expiresAt: i.expiresAt })),
+  code: (({ code, expiresAt } = {}) => (code ? { code, expiresAt } : null))(db.binvites.find((i) => i.from === me.id && !i.to && i.status === "PENDING")),
+}));
+social("POST", "/users/me/buddies/code", ({ me }) => {
+  for (const i of db.binvites) if (i.from === me.id && !i.to && i.status === "PENDING") i.status = "CANCELLED";
+  const i = { id: uuid(), from: me.id, to: null, code: String(Math.floor(Math.random() * 1e6)).padStart(6, "0"), status: "PENDING", expiresAt: new Date(Date.now() + 864e5).toISOString() };
+  db.binvites.push(i);
+  return { code: i.code, expiresAt: i.expiresAt };
+});
+social("POST", "/users/me/buddies/join", ({ me, body }) => {
+  const i = db.binvites.find((x) => x.code === body.code && x.status === "PENDING" && !x.to);
+  if (!i) throw new Fail(404, "INVITE_NOT_FOUND", "This invite or code does not work any more. Codes last 24 hours.");
+  if (i.from === me.id) throw new Fail(409, "OWN_CODE", "This is your own code. Ask your friend to enter it in their app.");
+  Object.assign(i, { status: "ACCEPTED", to: me.id, code: null });
+  return buddyView(me, pairUp(i.from, me.id));
+});
+social("POST", "/users/me/buddies/invites", ({ me, body }) => {
+  const u = uid(body.userId);
+  if (!personView(me, u).relation.friends) throw new Fail(403, "FRIENDS_ONLY", "You can do this only with friends: people who follow each other.");
+  const i = { id: uuid(), from: me.id, to: u.id, status: "PENDING", expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() };
+  db.binvites.push(i);
+  note(u, "BUDDY_INVITE", "Streak together?", `${me.name} wants to keep a streak with you.`, { inviteId: i.id, userId: me.id });
+  return { status: "PENDING", inviteId: i.id, buddy: null };
+});
+social("POST", "/users/me/buddies/invites/:id", ({ me, p, body }) => {
+  const i = find(db.binvites, (x) => x.id === p.id && x.to === me.id && x.status === "PENDING", "INVITE_NOT_FOUND");
+  i.status = body.accept ? "ACCEPTED" : "DECLINED";
+  return { status: i.status, inviteId: i.id, buddy: body.accept ? buddyView(me, pairUp(i.from, me.id)) : null };
+});
+social("DELETE", "/users/me/buddies/invites/:id", ({ me, p }) => { for (const i of db.binvites) if (i.id === p.id && i.from === me.id && i.status === "PENDING") i.status = "CANCELLED"; });
+social("DELETE", "/users/me/buddies/:id", ({ me, p }) => { find(db.buddies, (b) => b.id === p.id && b.on && (b.a === me.id || b.b === me.id), "BUDDY_NOT_FOUND").on = false; });
+const challengeView = (me, c) => {
+  const mine = c.from === me.id, ex = EXERCISES.find((e) => e.key === c.exercise);
+  const score = (n) => (c.status === "ACTIVE" || c.status === "DONE" ? { value: n, text: c.kind === "CHECK_INS" ? `${n} check-ins` : "No lift yet" } : null);
+  return { challengeId: c.id, kind: c.kind, exercise: c.exercise ?? null, title: c.kind === "CHECK_INS" ? "Most check-ins" : `Best ${ex?.name.toLowerCase() ?? "lift"}`, days: c.days, status: c.status, mine, opponent: lite(uid(mine ? c.to : c.from)),
+    startDate: c.start ?? null, endDate: c.start ? add(c.start, c.days - 1) : null, daysLeft: c.start ? c.days : null, answerBy: c.status === "PENDING" ? add(today(), 3) : null, me: score(mine ? 2 : 1), them: score(mine ? 1 : 2), result: null };
+};
+social("GET", "/users/me/challenges", ({ me }) => ({ items: db.challenges.filter((c) => (c.from === me.id || c.to === me.id) && ["PENDING", "ACTIVE", "DONE"].includes(c.status)).map((c) => challengeView(me, c)) }));
+social("POST", "/users/me/challenges", ({ me, body }) => {
+  const u = uid(body.userId);
+  if (!personView(me, u).relation.friends) throw new Fail(403, "FRIENDS_ONLY", "You can do this only with friends: people who follow each other.");
+  const c = { id: uuid(), from: me.id, to: u.id, kind: body.kind, exercise: body.exercise, days: body.days, status: "PENDING" };
+  db.challenges.push(c);
+  note(u, "CHALLENGE_INVITE", "New challenge", `${me.name} challenged you.`, { challengeId: c.id, userId: me.id });
+  return challengeView(me, c);
+});
+social("POST", "/users/me/challenges/:id", ({ me, p, body }) => {
+  const c = find(db.challenges, (x) => x.id === p.id && x.to === me.id && x.status === "PENDING", "CHALLENGE_NOT_FOUND");
+  Object.assign(c, body.accept ? { status: "ACTIVE", start: today() } : { status: "DECLINED" });
+  return challengeView(me, c);
+});
+social("DELETE", "/users/me/challenges/:id", ({ me, p }) => { for (const c of db.challenges) if (c.id === p.id && c.from === me.id && c.status === "PENDING") c.status = "CANCELLED"; });
+on("POST", "/users/me/streak/pause", () => { throw new Fail(409, "STREAK_NOT_ACTIVE", "There is no streak to pause. Check in to start one."); });
+on("DELETE", "/users/me/streak/pause", ({ me }) => streak(me.id));
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"),

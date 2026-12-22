@@ -1,11 +1,11 @@
 import type { Streak } from '../api/types.ts'
-import { addDays, todayIST } from './dates.ts'
+import { addDays, formatDay, todayIST } from './dates.ts'
 
 export type DayState = 'DONE' | 'REST' | 'HOLIDAY' | 'MISSED' | 'TODAY' | 'BEFORE'
 export interface WeekDay { date: string; state: DayState }
 
 /** Streak lengths that earn a badge (docs, engine specifications). */
-export const BADGE_STEPS = [7, 14, 30, 60, 100, 200, 365]
+export const BADGE_STEPS = [3, 7, 14, 30, 60, 100, 200, 365, 500]
 
 /**
  * The last 7 days, ending today.
@@ -38,6 +38,6 @@ export function streakLine(s: Streak): string {
     case 'NONE': return 'Scan the code at your gym to start your streak.'
     case 'BROKEN': return 'New start. Check in today for day 1.'
     case 'CHECKED_IN_TODAY': return s.nextBadge ? `${s.nextBadge.daysToGo} more ${s.nextBadge.daysToGo === 1 ? 'day' : 'days'} to the ${s.nextBadge.name} badge.` : 'Done for today.'
-    case 'ALIVE': return s.restDay.pending ? 'Rest day used. Check in today to keep it.' : 'Check in today to keep it going.'
+    case 'ALIVE': return s.pause?.active ? `Paused until ${formatDay(s.pause.endDate)}. Your streak is safe.` : s.restDay.pending ? 'Rest day used. Check in today to keep it.' : 'Check in today to keep it going.'
   }
 }

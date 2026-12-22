@@ -32,6 +32,7 @@ export const STREAK_REMINDERS_CRON = '0 */15 18-20 * * *';
 export const STREAK_REMINDER_FIRST_IST_HOUR = 18;
 export const STREAK_REMINDER_LAST_IST_HOUR = 20;
 export const STREAK_REMINDER_MIN_DAYS = 3; // a streak worth a message
+export const STREAK_EMAIL_MIN_DAYS = 7; // a streak worth an email too
 export const STREAK_REMINDER_MAX_DAYS_BACK = 60;
 export const STREAK_REMINDER_BATCH = 200;
 export const STREAK_REMINDER_LEASE_NAME = 'streak_reminder';

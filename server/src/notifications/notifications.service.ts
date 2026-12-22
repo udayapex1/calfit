@@ -25,6 +25,12 @@ const RECEIPT_AFTER_MS = 15 * 60_000; // when Google and Apple have answered Exp
 const RECEIPTS_KEPT = 5_000;
 const PUSH_BODY_MAX = 240; // Expo refuses payloads over 4 KB; the app shows the full text
 
+export interface PushTest {
+  result: 'SENT' | 'NO_DEVICE' | 'NOT_CONFIGURED' | 'FAILED';
+  devices: number;
+  error: string | null;
+}
+
 export interface NotificationInput {
   userId: string;
   type: NotificationType;
@@ -89,6 +95,53 @@ export class NotificationsService implements OnModuleDestroy {
       })
       .finally(() => this.pending.delete(job));
     this.pending.add(job);
+  }
+
+  // A push to every phone of the person, now, with what Expo and Google answered. For "Send a test notification":
+  // NOT_CONFIGURED (no EXPO_ACCESS_TOKEN on the server), NO_DEVICE (the app never registered this account),
+  // FAILED with Expo's code (InvalidCredentials: the Firebase key is missing at Expo), or SENT.
+  async test(userId: string, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Promise<PushTest> {
+    const devices = await this.prisma.deviceToken.findMany({ where: { userId }, select: { token: true, channels: true } });
+    const valid = devices.filter((d) => EXPO_PUSH_TOKEN.test(d.token));
+    const accessToken = this.config.get('EXPO_ACCESS_TOKEN', { infer: true });
+    if (!accessToken) return { result: 'NOT_CONFIGURED', devices: valid.length, error: null };
+    if (valid.length === 0) return { result: 'NO_DEVICE', devices: 0, error: null };
+    const headers = { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${accessToken}` };
+    try {
+      const response = await fetch(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(
+          valid.map((d) => ({
+            to: d.token,
+            title: 'Test notification',
+            body: 'Notifications work on this phone.',
+            priority: 'high',
+            sound: 'default',
+            ...(d.channels ? { channelId: 'gym' } : {}),
+            data: { type: 'TEST' },
+          })),
+        ),
+        signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
+      });
+      if (!response.ok) return { result: 'FAILED', devices: valid.length, error: `HTTP_${response.status}` };
+      const reply: unknown = await response.json().catch(() => null);
+      const errors = ticketErrors(reply);
+      if (errors.size === valid.length) return { result: 'FAILED', devices: valid.length, error: [...errors.values()][0]! };
+      const ids = ((reply as { data?: Array<{ id?: unknown }> } | null)?.data ?? []).flatMap((t) => (typeof t?.id === 'string' ? [t.id] : []));
+      // Google's answer reaches Expo a few seconds later, in the receipts.
+      for (let attempt = 0; attempt < 4 && ids.length > 0; attempt += 1) {
+        await wait(2500);
+        const r = await fetch(EXPO_RECEIPTS_URL, { method: 'POST', headers, body: JSON.stringify({ ids }), signal: AbortSignal.timeout(EXPO_TIMEOUT_MS) });
+        const receipts = ((await r.json().catch(() => null)) as { data?: Record<string, { status?: string; details?: { error?: string } }> } | null)?.data ?? {};
+        const failed = ids.map((id) => receipts[id]).filter((x) => x?.status === 'error');
+        if (failed.length > 0 && failed.length === ids.length) return { result: 'FAILED', devices: valid.length, error: failed[0]?.details?.error ?? 'UNKNOWN' };
+        if (ids.every((id) => receipts[id])) break;
+      }
+      return { result: 'SENT', devices: valid.length, error: null };
+    } catch (error) {
+      return { result: 'FAILED', devices: valid.length, error: errorName(error) };
+    }
   }
 
   // Waits for pushes already started (shutdown and tests).

@@ -183,6 +183,36 @@ enum NotificationType {
   PAYMENT_RECEIVED // the gym recorded a payment
   CHEER // a friend sent encouragement
   LIFT_REVIEWED // a trainer or owner confirmed or declined a personal record
+  BUDDY_INVITE // someone asked to keep a streak together
+  BUDDY_UPDATE // a streak partner accepted, checked in, or the streak together grew
+  BUDDY_REMINDER // the streak together ends tonight
+  CHALLENGE_INVITE // a friend challenged you
+  CHALLENGE_UPDATE // a challenge was accepted, declined or ended
+}
+
+enum BuddyStatus {
+  ACTIVE
+  ENDED
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+enum ChallengeKind {
+  CHECK_INS // most check-in days in the window
+  LIFT // the best set of one exercise in the window
+}
+
+enum ChallengeStatus {
+  PENDING
+  ACTIVE
+  DECLINED
+  CANCELLED
+  DONE
 }
 
 enum WhatsAppMessageType {
@@ -267,37 +297,44 @@ model User {
   updatedAt          DateTime       @updatedAt
   deletedAt          DateTime?
 
-  sessions         Session[]
-  deviceTokens     DeviceToken[]
-  consents         ConsentRecord[]
-  parentalConsent  ParentalConsent?
-  deletionRequests DataDeletionRequest[]
-  gymMemberships   GymMember[]
-  gymsCreated      Gym[]                 @relation("GymCreator")
-  checkIns         CheckIn[]
-  streak           Streak?
-  streakEvents     StreakEvent[]
-  badges           UserBadge[]
-  workoutLogs      WorkoutLog[]
-  lifts            Lift[]
-  posts            Post[]
-  comments         Comment[]
-  likes            Like[]
-  following        Follow[]              @relation("Follower")
-  followers        Follow[]              @relation("Following")
-  blocking         Block[]               @relation("Blocker")
-  blockedBy        Block[]               @relation("Blocked")
-  muting           Mute[]                @relation("Muter")
-  mutedBy          Mute[]                @relation("Muted")
-  reportsFiled     Report[]
-  cheersSent       Cheer[]               @relation("CheerFrom")
-  cheersReceived   Cheer[]               @relation("CheerTo")
-  notifications    Notification[]
+  sessions             Session[]
+  deviceTokens         DeviceToken[]
+  consents             ConsentRecord[]
+  parentalConsent      ParentalConsent?
+  deletionRequests     DataDeletionRequest[]
+  gymMemberships       GymMember[]
+  gymsCreated          Gym[]                 @relation("GymCreator")
+  checkIns             CheckIn[]
+  streak               Streak?
+  streakEvents         StreakEvent[]
+  badges               UserBadge[]
+  workoutLogs          WorkoutLog[]
+  lifts                Lift[]
+  posts                Post[]
+  comments             Comment[]
+  likes                Like[]
+  following            Follow[]              @relation("Follower")
+  followers            Follow[]              @relation("Following")
+  blocking             Block[]               @relation("Blocker")
+  blockedBy            Block[]               @relation("Blocked")
+  muting               Mute[]                @relation("Muter")
+  mutedBy              Mute[]                @relation("Muted")
+  reportsFiled         Report[]
+  cheersSent           Cheer[]               @relation("CheerFrom")
+  cheersReceived       Cheer[]               @relation("CheerTo")
+  notifications        Notification[]
   notificationSettings NotificationSettings?
-  workoutPlans     WorkoutPlan[]
-  dietPlans        DietPlan[]
-  plansAssigned    PlanAssignment[]
-  broadcasts       Broadcast[]
+  workoutPlans         WorkoutPlan[]
+  dietPlans            DietPlan[]
+  plansAssigned        PlanAssignment[]
+  broadcasts           Broadcast[]
+  streakPauses         StreakPause[]
+  buddiesA             BuddyStreak[]         @relation("BuddyA")
+  buddiesB             BuddyStreak[]         @relation("BuddyB")
+  buddyInvitesSent     BuddyInvite[]         @relation("BuddyInviteFrom")
+  buddyInvitesGot      BuddyInvite[]         @relation("BuddyInviteTo")
+  challengesMade       Challenge[]           @relation("ChallengeCreator")
+  challengesGot        Challenge[]           @relation("ChallengeOpponent")
 
   @@index([status])
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_username_trgm")
@@ -1113,6 +1150,7 @@ model NotificationSettings {
   emailFees       Boolean   @default(true)
   emailGym        Boolean   @default(true)
   emailFriends    Boolean   @default(true)
+  emailStreaks    Boolean   @default(true) // "your streak ends tonight", alone or together
   followerEmailAt DateTime? // the last daily email about new followers
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1301,3 +1339,87 @@ model AuditLog {
 
 // Phase 2 (add later, as separate migrations): Story, Highlight, Conversation, Message,
 // trainer chat, discovery settings, subscription payment gateway tables.
+
+// ============================== STREAKS TOGETHER =============================
+
+// Days a person takes off (travel, illness). Like a gym holiday, a paused day neither counts nor breaks the streak.
+model StreakPause {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date // inclusive
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, endDate])
+  @@map("streak_pauses")
+}
+
+// Two people keeping a streak together: a day counts when both check in. userAId < userBId, so a pair has one row,
+// which is reused when they start again.
+model BuddyStreak {
+  id        String      @id @default(uuid()) @db.Uuid
+  userAId   String      @db.Uuid
+  userBId   String      @db.Uuid
+  status    BuddyStatus @default(ACTIVE)
+  current   Int         @default(0)
+  longest   Int         @default(0)
+  startDate DateTime?   @db.Date
+  lastDate  DateTime?   @db.Date // the last day both checked in
+  createdAt DateTime    @default(now())
+  endedAt   DateTime?
+
+  userA User @relation("BuddyA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB User @relation("BuddyB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("buddy_streaks")
+}
+
+// An invitation to a streak together: to one person (toId), or open, with a 6-digit code anyone can enter.
+model BuddyInvite {
+  id         String       @id @default(uuid()) @db.Uuid
+  fromId     String       @db.Uuid
+  toId       String?      @db.Uuid
+  code       String?      @unique // only while an open invite is pending
+  status     InviteStatus @default(PENDING)
+  expiresAt  DateTime
+  createdAt  DateTime     @default(now())
+  answeredAt DateTime?
+
+  from User  @relation("BuddyInviteFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User? @relation("BuddyInviteTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@index([toId, status])
+  @@index([fromId, status])
+  @@map("buddy_invites")
+}
+
+// One person against another for a few days: most check-ins, or the best lift of one exercise.
+model Challenge {
+  id            String          @id @default(uuid()) @db.Uuid
+  creatorId     String          @db.Uuid
+  opponentId    String          @db.Uuid
+  kind          ChallengeKind
+  exercise      String? // for LIFT, a key of EXERCISES
+  days          Int
+  status        ChallengeStatus @default(PENDING)
+  startDate     DateTime?       @db.Date
+  endDate       DateTime?       @db.Date // inclusive
+  creatorScore  Decimal?        @db.Decimal(10, 2) // kept when it ends
+  opponentScore Decimal?        @db.Decimal(10, 2)
+  winnerId      String?         @db.Uuid // null for a draw
+  createdAt     DateTime        @default(now())
+  answeredAt    DateTime?
+  finishedAt    DateTime?
+
+  creator  User @relation("ChallengeCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  opponent User @relation("ChallengeOpponent", fields: [opponentId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, status])
+  @@index([opponentId, status])
+  @@index([status, endDate])
+  @@map("challenges")
+}

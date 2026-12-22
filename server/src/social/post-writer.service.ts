@@ -70,7 +70,8 @@ export class PostWriterService {
       }
       if (on.shareAchievements && badges[0]) {
         const [post] = await this.prisma.post.createManyAndReturn({
-          data: badges.map((b) => ({ authorId: userId, kind: 'BADGE' as const, badgeId: b.id })),
+          // Several at once (a new, lower badge was added later): only the highest is news.
+          data: [{ authorId: userId, kind: 'BADGE' as const, badgeId: badges[0].id }],
           skipDuplicates: true,
           select: { id: true },
         });

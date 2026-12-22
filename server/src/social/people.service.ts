@@ -10,6 +10,8 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { PrismaService } from '../prisma/prisma.service.js';
 import { beats } from '../workouts/lifts.js';
 import { EXERCISES } from '../workouts/workouts.constants.js';
+import { BuddiesService } from '../together/buddies.service.js';
+import { ChallengesService } from '../together/challenges.service.js';
 import { personSelect, toPerson } from './people.js';
 import type { PersonView } from './people.js';
 import { CHEERS, MAX_FOLLOWING, MAX_REPORTS_PER_DAY, PEOPLE_LIMIT, REPEAT_NOTICE_HOURS } from './social.constants.js';
@@ -29,6 +31,8 @@ export class PeopleService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly streaks: StreakService,
+    private readonly buddies: BuddiesService,
+    private readonly challenges: ChallengesService,
   ) {}
 
   // ---------------------------------------------------------------- finding people
@@ -255,6 +259,7 @@ export class PeopleService {
         where: { OR: [{ followerId: me, followingId: userId }, { followerId: userId, followingId: me }] },
       }),
     ]);
+    await Promise.all([this.buddies.endBetween(me, userId), this.challenges.endBetween(me, userId)]);
   }
 
   async unblock(me: string, userId: string): Promise<void> {

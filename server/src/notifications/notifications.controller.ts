@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -8,7 +8,7 @@ import { parseWith } from '../common/validation/parse-with.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
 import type { Settings } from './notification-policy.js';
-import { EXPO_PUSH_TOKEN } from './notifications.service.js';
+import { EXPO_PUSH_TOKEN, NotificationsService } from './notifications.service.js';
 
 const deviceSchema = z.object({
   token: z.string().trim().min(20).max(512).regex(EXPO_PUSH_TOKEN, 'token must be an Expo push token'),
@@ -27,7 +27,23 @@ const listSchema = z.object({
 @ApiBearerAuth()
 @Controller('users/me')
 export class NotificationsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  @Post('notification-settings/test')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send a test notification to my phones',
+    description:
+      'Waits up to about 10 seconds for the answer from Expo and Google. result: SENT, NO_DEVICE (this account has no ' +
+      'phone registered), NOT_CONFIGURED (push is not set up on the server) or FAILED with error, such as InvalidCredentials ' +
+      '(the Firebase key is missing at Expo) or DeviceNotRegistered.',
+  })
+  test(@CurrentUser() user: AuthUser) {
+    return this.notifications.test(user.id);
+  }
 
   @Get('notifications')
   async list(@CurrentUser() user: AuthUser, @Query() query: unknown) {

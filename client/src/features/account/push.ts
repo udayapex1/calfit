@@ -78,6 +78,9 @@ export function openNotification(type: string | undefined, data: NotificationDat
     return id ? router.navigate({ pathname: '/people/[id]', params: { id } }) : router.navigate('/notifications')
   }
   if (type === 'BADGE_EARNED') return router.navigate('/streak')
+  if (type === 'BUDDY_INVITE' || type === 'BUDDY_UPDATE' || type === 'BUDDY_REMINDER') return router.navigate('/buddies')
+  if (type === 'CHALLENGE_INVITE' || type === 'CHALLENGE_UPDATE') return router.navigate('/challenges')
+  if (type === 'TEST') return
   const roles = me?.gyms.filter((g) => g.gymId === data?.gymId && g.status === 'ACTIVE') ?? []
   // Plans and fees belong to the member role, also for someone who owns or trains at the same gym.
   const forMember = type !== 'BROADCAST'
@@ -114,6 +117,8 @@ export function usePush(ready: boolean) {
       void queryClient.invalidateQueries({ queryKey: ['me-notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['me'] })
       void queryClient.invalidateQueries({ queryKey: ['people', 'requests'] })
+      void queryClient.invalidateQueries({ queryKey: ['me-buddies'] })
+      void queryClient.invalidateQueries({ queryKey: ['me-challenges'] })
     })
     return () => { registrar.reset(); tokens.remove(); taps.remove(); arrivals.remove() }
   }, [ready])

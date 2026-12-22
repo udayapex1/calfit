@@ -350,9 +350,11 @@ describe('the feed', () => {
       data: { userId: a.id, currentStreak: 6, longestStreak: 6, totalCheckIns: 6, streakStartDate: date(-6), lastCheckInDate: date(-1) },
     });
     const res = await post(owner, `/gyms/${gym.id}/members/${memberId}/check-ins`);
-    expect(res.json.newBadges).toHaveLength(1);
-    expect(await feed(b)).toMatchObject([{ kind: 'BADGE', badge: { threshold: 7 }, records: [] }]);
-    expect((await get(b, `/people/${a.id}`)).json.stats).toMatchObject({ currentStreak: 7, badges: [{ threshold: 7 }] });
+    expect(res.json.newBadges).toHaveLength(2); // 3 and 7 days: the 3-day badge came later
+    expect(await feed(b)).toMatchObject([{ kind: 'BADGE', badge: { threshold: 7 }, records: [] }]); // only the highest is posted
+    const stats = (await get(b, `/people/${a.id}`)).json.stats;
+    expect(stats.currentStreak).toBe(7);
+    expect(stats.badges.map((x: Json) => x.threshold).sort((x: number, y: number) => x - y)).toEqual([3, 7]);
     await post(owner, `/gyms/${gym.id}/check-ins/${res.json.checkIn.checkInId}/void`, { reason: 'Was not here' });
     expect(await feed(b)).toEqual([]);
   });

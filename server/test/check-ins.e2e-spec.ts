@@ -476,12 +476,13 @@ describe('owner actions', () => {
     await activate(owner, gym, member);
     await seedHistory(member.id, gym.id, [-6, -5, -4, -3, -2, -1].map(day));
     const res = await scan(member, owner, gym.id);
-    expect(res.json.newBadges.map((b: Json) => b.code)).toEqual(['STREAK_7']);
-    expect((await streakOf(member)).json.badges.map((b: Json) => b.code)).toEqual(['STREAK_7']);
+    expect(res.json.newBadges.map((b: Json) => b.code)).toEqual(['STREAK_3', 'STREAK_7']); // the 3-day badge came later
+    expect((await streakOf(member)).json.badges.map((b: Json) => b.code)).toEqual(['STREAK_3', 'STREAK_7']);
 
     await api('POST', `/gyms/${gym.id}/check-ins/${res.json.checkIn.checkInId}/void`, { token: owner.token, body: { reason: 'Shared photo' } });
     const after = await streakOf(member);
-    expect(after.json).toMatchObject({ currentStreak: 6, longestStreak: 6, badges: [] });
+    expect(after.json).toMatchObject({ currentStreak: 6, longestStreak: 6 });
+    expect(after.json.badges.map((b: Json) => b.code)).toEqual(['STREAK_3']);
   });
 });
 
@@ -549,7 +550,7 @@ describe('reading', () => {
     const member = await adult('am');
     const gym = await createGym(owner.token, 'Reading');
     const memberId = await activate(owner, gym, member);
-    expect((await streakOf(member)).json).toMatchObject({ status: 'NONE', currentStreak: 0, nextBadge: { code: 'STREAK_7', daysToGo: 7 } });
+    expect((await streakOf(member)).json).toMatchObject({ status: 'NONE', currentStreak: 0, nextBadge: { code: 'STREAK_3', daysToGo: 3 } });
     await seedHistory(member.id, gym.id, [day(-1)]);
     await scan(member, owner, gym.id);
 

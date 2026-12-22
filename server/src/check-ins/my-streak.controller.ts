@@ -1,17 +1,47 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { parseWith } from '../common/validation/parse-with.js';
 import { myCheckInsQuerySchema } from './check-ins.schemas.js';
 import { CheckInsService } from './check-ins.service.js';
+import { PAUSE_MAX_DAYS } from './streak-pause.js';
+import { StreakService } from './streak.service.js';
+
+const pauseSchema = z.strictObject({ days: z.number().int().min(1).max(PAUSE_MAX_DAYS) });
 
 // The signed-in person's own streak and check-ins (one streak per person, across all gyms).
 @ApiTags('Check-ins')
 @ApiBearerAuth()
 @Controller('users/me')
 export class MyStreakController {
-  constructor(private readonly checkIns: CheckInsService) {}
+  constructor(
+    private readonly checkIns: CheckInsService,
+    private readonly streaks: StreakService,
+  ) {}
+
+  @Post('streak/pause')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Pause my streak for some days',
+    description:
+      'From today, or from tomorrow when today is done. Paused days neither count nor break the streak, alone or together. ' +
+      'Up to 7 days a month; one pause at a time.',
+  })
+  @ApiBody({ schema: { type: 'object', required: ['days'], properties: { days: { type: 'integer', minimum: 1, maximum: PAUSE_MAX_DAYS } } } })
+  @ApiResponse({ status: 200, description: 'My streak, with pause' })
+  @ApiResponse({ status: 409, description: 'STREAK_NOT_ACTIVE, PAUSE_EXISTS or PAUSE_LIMIT' })
+  pause(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    return this.streaks.pause(user.id, parseWith(pauseSchema, body).days);
+  }
+
+  @Delete('streak/pause')
+  @ApiOperation({ summary: 'End my pause now', description: 'Today is no longer paused.' })
+  @ApiResponse({ status: 200, description: 'My streak' })
+  unpause(@CurrentUser() user: AuthUser) {
+    return this.streaks.unpause(user.id);
+  }
 
   @Get('streak')
   @ApiOperation({

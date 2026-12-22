@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { BadgeCheck, Ban, Dumbbell, Ellipsis, Flag, Lock, PartyPopper, UserMinus } from 'lucide-react-native'
+import { BadgeCheck, Ban, Dumbbell, Ellipsis, Flag, Flame, Lock, PartyPopper, Swords, UserMinus } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { useBlock, useCheer, usePerson, usePersonPosts, useRemoveFollower } from '@/api/social'
+import { useBuddies, useInviteBuddy } from '@/api/together'
 import type { PersonProfile } from '@/api/types'
 import { goBack, ListScreen } from '@/components/Screen'
 import { Confirm, Sheet } from '@/components/Sheet'
@@ -67,6 +68,7 @@ function Top({ p }: { p: PersonProfile }) {
           {relation.friends && <Button variant="light" icon={PartyPopper} label={p.canCheer ? 'Cheer' : 'Cheered today'} disabled={!p.canCheer} onPress={() => setCheering(true)} />}
         </View>
       )}
+      {relation.friends && <Together p={p} />}
     </Card>
     {relation.requestedMe && <Row tone="lemon" left={<RowIcon icon={Lock} tone="white" />} title={`${firstName(p.name)} wants to follow you`} actions={<RequestActions person={p} />} />}
     {stats && <>
@@ -91,6 +93,24 @@ function Top({ p }: { p: PersonProfile }) {
       <View style={{ gap: 8 }}>{CHEERS.map((c) => <Button key={c.kind} variant="light" label={c.label} busy={cheer.isPending && cheer.variables.kind === c.kind} disabled={cheer.isPending} onPress={() => cheer.mutate({ userId: p.userId, kind: c.kind })} />)}</View>
     </Sheet>
   </>
+}
+
+/** Streak together and a challenge, between friends. */
+function Together({ p }: { p: PersonProfile }) {
+  const buddies = useBuddies()
+  const invite = useInviteBuddy(() => toast(`${firstName(p.name)} will get your invite on their phone`))
+  const pair = buddies.data?.items.find((b) => b.partner.userId === p.userId)
+  const sent = buddies.data?.outgoing.some((i) => i.person.userId === p.userId)
+  const asked = buddies.data?.incoming.some((i) => i.person.userId === p.userId)
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {pair
+        ? <Button variant="soft" icon={Flame} label={`${pair.current} ${pair.current === 1 ? 'day' : 'days'} together`} onPress={() => router.push('/buddies')} />
+        : <Button variant="soft" icon={Flame} label={asked ? 'Answer streak invite' : sent ? 'Invite sent' : 'Start a streak together'} disabled={sent || !buddies.data} busy={invite.isPending}
+            onPress={() => (asked ? router.push('/buddies') : invite.mutate(p.userId))} />}
+      <Button variant="soft" icon={Swords} label="Challenge" onPress={() => router.push({ pathname: '/challenges/new', params: { userId: p.userId } })} />
+    </View>
+  )
 }
 
 function Menu({ p, open, onClose }: { p: PersonProfile; open: boolean; onClose: () => void }) {

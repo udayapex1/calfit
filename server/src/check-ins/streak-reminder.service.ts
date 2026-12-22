@@ -20,9 +20,11 @@ import {
   STREAK_REMINDER_MAX_DAYS_BACK,
   STREAK_REMINDER_MIN_DAYS,
   STREAK_REMINDERS_CRON,
+  STREAK_EMAIL_MIN_DAYS,
 } from './check-ins.constants.js';
 import { StreakConfigService } from './streak-config.js';
 import { EMPTY_STREAK, holidayRule, viewStreak } from './streak-engine.js';
+import { either, pausedRule } from './streak-pause.js';
 import type { RestDayConfig } from './streak-engine.js';
 
 // "Your streak ends today", in the evening, in-app and as a push. Sent only when it is true: the streak is alive, the
@@ -139,13 +141,20 @@ export class StreakReminderService {
           select: { gymId: true, date: true },
         })
       ).map((h) => ({ gymId: h.gymId, date: toDateOnly(h.date) }));
+      const pauses = await tx.streakPause.findMany({
+        where: { userId: { in: streaks.map((s) => s.userId) }, endDate: { gt: oldest } },
+        select: { userId: true, startDate: true, endDate: true },
+      });
 
       const chosen: NotificationInput[] = [];
       for (const row of streaks) {
         const memberships = row.user.gymMemberships;
-        const excused = holidayRule(
-          memberships.map((m) => ({ gymId: m.gymId, joinedOn: m.joinedAt ? istDateString(m.joinedAt) : null })),
-          holidays,
+        const excused = either(
+          holidayRule(
+            memberships.map((m) => ({ gymId: m.gymId, joinedOn: m.joinedAt ? istDateString(m.joinedAt) : null })),
+            holidays,
+          ),
+          pausedRule(pauses.filter((p) => p.userId === row.userId).map((p) => ({ start: toDateOnly(p.startDate), end: toDateOnly(p.endDate) }))),
         );
         const state = {
           ...EMPTY_STREAK,
@@ -163,6 +172,18 @@ export class StreakReminderService {
           type: 'STREAK_REMINDER',
           title: `Your ${row.currentStreak}-day streak ends today`,
           body: 'Check in at your gym today to keep it going.',
+          // Only for a streak worth an email: the free plan of the mail service sends about 100 a day.
+          ...(row.currentStreak >= STREAK_EMAIL_MIN_DAYS
+            ? {
+                email: {
+                  look: 'due' as const,
+                  from: 'Your streak',
+                  title: `Your ${row.currentStreak}-day streak ends tonight`,
+                  text: 'Check in at your gym before midnight to keep it going.',
+                  note: 'Travelling or unwell? Pause your streak in the app, under Your streak.',
+                },
+              }
+            : {}),
           data: { gymId },
         });
       }

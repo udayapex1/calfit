@@ -36,11 +36,25 @@ Versioned REST API for the CALFIT gym management app. Default local base URL: `h
 | GET | `/users/me/plans` | List own plans across gyms |
 | GET | `/users/me/plans/:assignmentId` | Get a plan in full |
 | GET | `/users/me/streak` | Own check-in streak |
+| POST | `/users/me/streak/pause` | Pause my streak, 1 to 7 days (7 a month) |
+| DELETE | `/users/me/streak/pause` | End my pause |
+| GET | `/users/me/buddies` | My streaks together, invites and code |
+| POST | `/users/me/buddies/code` | New 6-digit code (24 hours) |
+| POST | `/users/me/buddies/join` | Start a streak together with a code |
+| POST | `/users/me/buddies/invites` | Invite a friend (push and email) |
+| POST | `/users/me/buddies/invites/{inviteId}` | Accept or decline an invite |
+| DELETE | `/users/me/buddies/invites/{inviteId}` | Cancel my invite |
+| DELETE | `/users/me/buddies/{buddyId}` | End a streak together |
+| GET | `/users/me/challenges` | My challenges |
+| POST | `/users/me/challenges` | Challenge a friend |
+| POST | `/users/me/challenges/{challengeId}` | Accept or decline a challenge |
+| DELETE | `/users/me/challenges/{challengeId}` | Cancel my challenge |
 | GET | `/users/me/check-ins` | Own check-in history |
 | GET | `/users/me/notifications` | Own notifications, newest first (`limit`, `cursor`) |
 | PATCH | `/users/me/notifications/:notificationId/read` | Mark a notification as read |
 | GET | `/users/me/notification-settings` | What reaches me |
 | PATCH | `/users/me/notification-settings` | Change what reaches me |
+| POST | `/users/me/notification-settings/test` | Send me a test notification and report what happened |
 | POST | `/users/me/device-tokens` | Register an Expo push token (`token`, `platform`) |
 | DELETE | `/users/me/device-tokens` | Remove an Expo push token; call before logout |
 

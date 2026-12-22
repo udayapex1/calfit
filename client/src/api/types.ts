@@ -202,6 +202,9 @@ export interface Streak {
   restDay: { enabled: boolean; pending: boolean; availableFrom: Day | null }
   badges: (Badge & { awardedAt: Instant })[]
   nextBadge: (Badge & { daysToGo: number }) | null
+  /** Today's pause or the next one. */
+  pause: { startDate: Day; endDate: Day; active: boolean } | null
+  pauseDaysLeft: number
 }
 export interface CheckInResult { checkIn: CheckIn; streak: Streak; newBadges: Badge[] }
 export interface VoidResult { checkIn: CheckIn; streak: Streak }
@@ -336,7 +339,7 @@ export interface Broadcast {
   sentAt: Instant
   createdBy: Author
 }
-export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string }
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string; buddyId?: string; inviteId?: string; challengeId?: string; kind?: string }
 export interface AppNotification {
   id: string
   type: string
@@ -348,7 +351,8 @@ export interface AppNotification {
   createdAt: Instant
 }
 /** What may buzz the phone or arrive by email. The list in the app always has everything. */
-export interface NotificationSettings { pushFriends: boolean; pushGym: boolean; pushFees: boolean; pushReminders: boolean; emailFees: boolean; emailGym: boolean; emailFriends: boolean }
+export interface NotificationSettings { pushFriends: boolean; pushGym: boolean; pushFees: boolean; pushReminders: boolean; emailFees: boolean; emailGym: boolean; emailFriends: boolean; emailStreaks: boolean }
+export interface PushTest { result: 'SENT' | 'NO_DEVICE' | 'NOT_CONFIGURED' | 'FAILED'; devices: number; error: string | null }
 
 // Workouts, records and the leaderboard
 
@@ -416,3 +420,40 @@ export interface PersonProfile extends Person {
   canCheer: boolean
 }
 export interface Sharing { shareAchievements: boolean; shareCheckIns: boolean; isDiscoverable: boolean }
+
+// Streaks together and challenges
+
+export interface Buddy {
+  buddyId: string
+  partner: PersonName
+  status: 'NONE' | 'DONE_TODAY' | 'ALIVE' | 'BROKEN'
+  current: number
+  longest: number
+  /** Without a check-in by both today, it ends. */
+  endsToday: boolean
+  meToday: boolean
+  partnerToday: boolean
+  since: Instant
+}
+export interface BuddyInvite { inviteId: string; person: PersonName; expiresAt: Instant }
+export interface BuddyCode { code: string; expiresAt: Instant }
+export interface Buddies { items: Buddy[]; incoming: BuddyInvite[]; outgoing: BuddyInvite[]; code: BuddyCode | null }
+export interface ChallengeScore { value: number; text: string }
+export interface Challenge {
+  challengeId: string
+  kind: 'CHECK_INS' | 'LIFT'
+  exercise: string | null
+  title: string
+  days: number
+  status: 'PENDING' | 'ACTIVE' | 'DECLINED' | 'CANCELLED' | 'DONE'
+  /** I made it. */
+  mine: boolean
+  opponent: PersonName
+  startDate: Day | null
+  endDate: Day | null
+  daysLeft: number | null
+  answerBy: Day | null
+  me: ChallengeScore | null
+  them: ChallengeScore | null
+  result: 'WON' | 'LOST' | 'DRAW' | null
+}

@@ -17,6 +17,7 @@ import { MemberImportsModule } from './member-imports/member-imports.module.js';
 import { PlansModule } from './plans/plans.module.js';
 import { MediaModule } from './media/media.module.js';
 import { SocialModule } from './social/social.module.js';
+import { TogetherModule } from './together/together.module.js';
 import { WorkoutsModule } from './workouts/workouts.module.js';
 import { MembersModule } from './members/members.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -45,6 +46,7 @@ import { AdminModule } from './admin/admin.module.js';
     WorkoutsModule,
     MediaModule,
     SocialModule,
+    TogetherModule,
     DashboardModule,
     BroadcastsModule,
     FeeRemindersModule,

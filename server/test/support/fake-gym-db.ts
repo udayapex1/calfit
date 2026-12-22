@@ -160,6 +160,10 @@ export function makeGymDb() {
         return row;
       },
     },
+    // Pauses are covered end to end; here nobody has one.
+    streakPause: {
+      findMany: async () => [],
+    },
     gymHoliday: {
       findMany: async ({ where, orderBy, take }: Row) => {
         let rows = sortRows(state.holidays.filter((h) => matches(h, where)), orderBy);

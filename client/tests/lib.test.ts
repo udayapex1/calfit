@@ -69,7 +69,7 @@ test('best location reading', () => {
 
 const streak = (o: Partial<Streak>): Streak => ({
   status: 'ALIVE', currentStreak: 3, longestStreak: 3, totalCheckIns: 3, lastCheckInDate: null, streakStartDate: null, checkedInToday: false,
-  restDay: { enabled: true, pending: false, availableFrom: null }, badges: [], nextBadge: null, ...o,
+  restDay: { enabled: true, pending: false, availableFrom: null }, badges: [], nextBadge: null, pause: null, pauseDaysLeft: 7, ...o,
 })
 const states = (days: string[], s: Partial<Streak>, holidays: string[] = []) =>
   lastSevenDays(new Set(days.map((d) => `2026-12-${d}`)), streak(s), new Set(holidays.map((d) => `2026-12-${d}`)), '2026-12-13').map((d) => d.state)

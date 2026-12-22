@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { addDays } from '../common/date-only.js';
 import { fromDateOnly, istDateString, toDateOnly } from '../common/profile/age.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { conflict } from '../gyms/gym-errors.js';
 import { checkInRetry, alreadyCheckedInToday } from './check-in-errors.js';
 import { STREAK_TX_ATTEMPTS, STREAK_TX_OPTIONS } from './check-ins.constants.js';
 import { StreakConfigService } from './streak-config.js';
@@ -15,11 +16,24 @@ import {
   viewStreak,
 } from './streak-engine.js';
 import type { EngineEvent, IsExcused, RestDayConfig, StoredEvent, StreakState, StreakStatus } from './streak-engine.js';
+import { PAUSE_DAYS_PER_MONTH, PAUSE_MAX_DAYS, either, overLimit, pausedRule, usedInMonth } from './streak-pause.js';
+import type { PauseSpan } from './streak-pause.js';
 
 // The table delegates a streak change uses. Both the normal client and an interactive transaction client have them.
 export type StreakDb = Pick<
   PrismaService,
-  'checkIn' | 'streak' | 'streakEvent' | 'badge' | 'userBadge' | 'gymMember' | 'gymHoliday' | 'auditLog' | 'post' | '$executeRaw' | '$queryRaw'
+  | 'checkIn'
+  | 'streak'
+  | 'streakEvent'
+  | 'streakPause'
+  | 'badge'
+  | 'userBadge'
+  | 'gymMember'
+  | 'gymHoliday'
+  | 'auditLog'
+  | 'post'
+  | '$executeRaw'
+  | '$queryRaw'
 >;
 
 export interface BadgeView {
@@ -51,6 +65,8 @@ export interface MyStreak {
   restDay: { enabled: boolean; pending: boolean; availableFrom: string | null };
   badges: Array<BadgeView & { awardedAt: string }>;
   nextBadge: (BadgeView & { daysToGo: number }) | null;
+  pause: { startDate: string; endDate: string; active: boolean } | null; // today's or the next one
+  pauseDaysLeft: number; // this month
 }
 
 const CHECK_IN_SELECT = {
@@ -234,6 +250,8 @@ export class StreakService {
     const restAgain = state.lastRest ? addDays(state.lastRest, config.windowDays) : null;
     const alive = view.status === 'ALIVE' || view.status === 'CHECKED_IN_TODAY';
 
+    const spans = await this.pauses(this.prisma, userId, addDays(today, -40));
+    const pause = spans.find((s) => s.end >= today) ?? null;
     return {
       status: view.status,
       currentStreak: view.current,
@@ -251,7 +269,53 @@ export class StreakService {
         .filter((b) => awardedAt.has(b.id))
         .map((b) => ({ ...badgeView(b), awardedAt: awardedAt.get(b.id)!.toISOString() })),
       nextBadge: next ? { ...badgeView(next), daysToGo: next.streakThreshold - view.current } : null,
+      pause: pause ? { startDate: pause.start, endDate: pause.end, active: pause.start <= today } : null,
+      pauseDaysLeft: Math.max(0, PAUSE_DAYS_PER_MONTH - usedInMonth(spans, today)),
     };
+  }
+
+  // Pauses the streak for `days` days from today, or from tomorrow when today is already done.
+  async pause(userId: string, days: number): Promise<MyStreak> {
+    if (days < 1 || days > PAUSE_MAX_DAYS) throw conflict('PAUSE_TOO_LONG', `A pause can be at most ${PAUSE_MAX_DAYS} days.`);
+    const now = await this.myStreak(userId);
+    if (now.status !== 'ALIVE' && now.status !== 'CHECKED_IN_TODAY') {
+      throw conflict('STREAK_NOT_ACTIVE', 'There is no streak to pause. Check in to start one.');
+    }
+    await this.withUserLock(userId, async (tx, at) => {
+      const today = istDateString(at);
+      const spans = await this.pauses(tx, userId, addDays(today, -40));
+      if (spans.some((s) => s.end >= today)) throw conflict('PAUSE_EXISTS', 'Your streak is already paused. End that pause first.');
+      const start = now.checkedInToday ? addDays(today, 1) : today;
+      const next = { start, end: addDays(start, days - 1) };
+      if (overLimit(spans, next)) {
+        throw conflict('PAUSE_LIMIT', `You can pause up to ${PAUSE_DAYS_PER_MONTH} days a month. Try a shorter pause.`);
+      }
+      await tx.streakPause.create({ data: { userId, startDate: fromDateOnly(next.start), endDate: fromDateOnly(next.end) } });
+    });
+    return this.myStreak(userId);
+  }
+
+  // Ends the pause now: today is no longer paused, so a check-in today keeps the streak.
+  async unpause(userId: string): Promise<MyStreak> {
+    await this.withUserLock(userId, async (tx, at) => {
+      const today = istDateString(at);
+      const row = await tx.streakPause.findFirst({ where: { userId, endDate: { gte: fromDateOnly(today) } }, orderBy: { startDate: 'asc' } });
+      if (!row) return;
+      const yesterday = addDays(today, -1);
+      if (toDateOnly(row.startDate) > yesterday) await tx.streakPause.delete({ where: { id: row.id } });
+      else await tx.streakPause.update({ where: { id: row.id }, data: { endDate: fromDateOnly(yesterday) } });
+    });
+    return this.myStreak(userId);
+  }
+
+  // Pauses that end on or after `from`.
+  async pauses(db: Pick<StreakDb, 'streakPause'>, userId: string, from: string): Promise<PauseSpan[]> {
+    const rows = await db.streakPause.findMany({
+      where: { userId, endDate: { gte: fromDateOnly(from) } },
+      orderBy: { startDate: 'asc' },
+      select: { startDate: true, endDate: true },
+    });
+    return rows.map((r) => ({ start: toDateOnly(r.startDate), end: toDateOnly(r.endDate) }));
   }
 
   // ---------------------------------------------------------------- internals
@@ -306,9 +370,15 @@ export class StreakService {
     return badges.filter((b) => ids.includes(b.id)).map(badgeView);
   }
 
-  // The holiday rule for the days strictly between `after` and `before`: the gyms where the person is an ACTIVE
-  // MEMBER now, each counting from its join date (there is no membership history), and their holidays.
+  // The days strictly between `after` and `before` that neither count nor break the streak: the person's paused days,
+  // and the holidays of the gyms where they are an ACTIVE MEMBER now, each counting from its join date (there is no
+  // membership history).
   private async excusedBetween(db: StreakDb, userId: string, after: string, before: string): Promise<IsExcused> {
+    const [holidays, paused] = await Promise.all([this.holidaysBetween(db, userId, after, before), this.pauses(db, userId, after)]);
+    return either(holidays, pausedRule(paused));
+  }
+
+  private async holidaysBetween(db: StreakDb, userId: string, after: string, before: string): Promise<IsExcused> {
     const rows = await db.gymMember.findMany({
       where: { userId, role: 'MEMBER', status: 'ACTIVE' },
       select: { gymId: true, joinedAt: true },

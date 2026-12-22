@@ -7,7 +7,7 @@ import { gymSnapshotOf, gymView, snapshotOf, widgetView } from '../src/lib/widge
 
 const streak = (over: Partial<Streak> = {}): Streak => ({
   status: 'ALIVE', currentStreak: 11, longestStreak: 11, totalCheckIns: 30, lastCheckInDate: '2026-12-19', streakStartDate: '2026-12-08', checkedInToday: false,
-  restDay: { enabled: true, pending: false, availableFrom: null }, badges: [], nextBadge: { code: 'D14', name: '14 days', description: null, threshold: 14, daysToGo: 3 }, ...over,
+  restDay: { enabled: true, pending: false, availableFrom: null }, badges: [], nextBadge: { code: 'D14', name: '14 days', description: null, threshold: 14, daysToGo: 3 }, pause: null, pauseDaysLeft: 7, ...over,
 })
 const before = ['2026-12-14', '2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19']
 const today = '2026-12-20'

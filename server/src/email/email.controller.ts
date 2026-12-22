@@ -6,7 +6,7 @@ import { stopPage } from './email-template.js';
 import { EmailService } from './email.service.js';
 import type { EmailSwitch } from './email.service.js';
 
-const WHAT: Record<EmailSwitch, string> = { emailFees: 'fees and payments', emailGym: 'your gym', emailFriends: 'new followers' };
+const WHAT: Record<EmailSwitch, string> = { emailFees: 'fees and payments', emailGym: 'your gym', emailFriends: 'friends', emailStreaks: 'your streaks' };
 const UNKNOWN = stopPage('This link does not work', 'You can stop emails in the CALFIT app, under Notifications.');
 
 // The link at the end of every email. Opening it only asks, because mail programs open links on their own.

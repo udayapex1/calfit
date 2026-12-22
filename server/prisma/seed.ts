@@ -12,14 +12,18 @@ const dbName = new URL(url).pathname.slice(1);
 
 const prisma = new PrismaClient({ datasourceUrl: url });
 
-const BADGE_DAYS = [7, 14, 30, 60, 100, 200, 365];
+// Kept in step with the migration that names them (20261226000000_streaks_together).
+const BADGES: Array<[number, string]> = [
+  [3, 'Warm Up'], [7, 'First Week'], [14, 'Two Weeks'], [30, 'One Month'], [60, 'Iron Habit'],
+  [100, 'Century'], [200, 'Unstoppable'], [365, 'One Year'], [500, 'Legend'],
+];
 
 async function main(): Promise<void> {
   console.log(`Seeding database: ${dbName}`);
 
-  for (const days of BADGE_DAYS) {
+  for (const [days, name] of BADGES) {
     const data = {
-      name: `${days} Day Streak`,
+      name,
       description: `Checked in ${days} days in a row`,
       streakThreshold: days,
     };

@@ -193,7 +193,9 @@ Content-Type: application/json
       "description": "Checked in 14 days in a row",
       "threshold": 14,
       "daysToGo": 7
-    }
+    },
+    "pause": null,
+    "pauseDaysLeft": 7
   },
   "newBadges": [
     {
@@ -362,7 +364,9 @@ Authorization: Bearer <accessToken>
       "description": "Checked in 7 days in a row",
       "threshold": 7,
       "daysToGo": 6
-    }
+    },
+    "pause": null,
+    "pauseDaysLeft": 7
   },
   "newBadges": []
 }
@@ -530,7 +534,9 @@ Content-Type: application/json
       "description": "Checked in 7 days in a row",
       "threshold": 7,
       "daysToGo": 1
-    }
+    },
+    "pause": null,
+    "pauseDaysLeft": 7
   }
 }
 ```
@@ -794,7 +800,9 @@ Authorization: Bearer <accessToken>
     "description": "Checked in 7 days in a row",
     "threshold": 7,
     "daysToGo": 1
-  }
+  },
+  "pause": null,
+  "pauseDaysLeft": 7
 }
 ```
 
@@ -837,7 +845,9 @@ Authorization: Bearer <accessToken>
     "description": "Checked in 14 days in a row",
     "threshold": 14,
     "daysToGo": 7
-  }
+  },
+  "pause": null,
+  "pauseDaysLeft": 7
 }
 ```
 

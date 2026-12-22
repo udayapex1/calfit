@@ -107,6 +107,7 @@ function Navigation() {
           'templates/index', 'templates/view', 'templates/edit', 'broadcast',
           'profile', 'leaderboard', 'workouts/index', 'workouts/log', 'workouts/[id]', 'records/[exercise]', 'gym/lifts',
           'plans', 'explore', 'activity', 'sharing', 'notification-settings', 'people/[id]', 'people/connections', 'posts/new', 'posts/[id]',
+          'buddies', 'challenges/index', 'challenges/new',
         ].map((name) => <Stack.Screen key={name} name={name} />)}
       </Stack.Protected>
     </Stack>

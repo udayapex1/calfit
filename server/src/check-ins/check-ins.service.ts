@@ -8,6 +8,7 @@ import { GymAccessService } from '../gyms/gym-access.service.js';
 import { gymSuspended, profileNotCompleted } from '../gyms/gym-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PostWriterService } from '../social/post-writer.service.js';
+import { BuddiesService } from '../together/buddies.service.js';
 import {
   alreadyCheckedInToday,
   checkInAlreadyVoided,
@@ -89,6 +90,7 @@ export class CheckInsService {
     private readonly access: GymAccessService,
     private readonly streaks: StreakService,
     private readonly posts: PostWriterService,
+    private readonly buddies: BuddiesService,
   ) {}
 
   // The token for the gym screen. Owner only; works in read-only gyms, not in suspended ones. Never the secret.
@@ -172,8 +174,8 @@ export class CheckInsService {
     return { checkIn: toView(result.checkIn), streak, newBadges: result.newBadges };
   }
 
-  private share(userId: string, result: { checkIn: CheckInRecord; newBadges: BadgeView[] }, byGym = false): Promise<void> {
-    return this.posts.checkIn(userId, result.checkIn, result.newBadges.map((b) => b.code), byGym);
+  private async share(userId: string, result: { checkIn: CheckInRecord; newBadges: BadgeView[] }, byGym = false): Promise<void> {
+    await Promise.all([this.posts.checkIn(userId, result.checkIn, result.newBadges.map((b) => b.code), byGym), this.buddies.onCheckIn(userId)]);
   }
 
   // The owner voids a check-in of today or the previous 7 days, with a reason. The streak is recalculated.

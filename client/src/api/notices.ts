@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { request } from './client'
 import { gymPath, queryClient, usePages, useWrite, type BodyOf } from './query'
-import type { AppNotification, Broadcast, NotificationSettings } from './types'
+import type { AppNotification, Broadcast, NotificationSettings, PushTest } from './types'
 
 type Fail = { onFail?: (e: unknown) => boolean | void }
 
@@ -26,3 +26,5 @@ const settings = ['me-notification-settings']
 export const useNotificationSettings = () => useQuery({ queryKey: settings, queryFn: ({ signal }) => request<NotificationSettings>('/users/me/notification-settings', { signal }) })
 export const useSetNotifications = () =>
   useWrite<Partial<NotificationSettings>, NotificationSettings>({ run: (body) => request('/users/me/notification-settings', { method: 'PATCH', body }), onDone: (r) => queryClient.setQueryData(settings, r) })
+export const useTestPush = (onDone: (r: PushTest) => void) =>
+  useWrite<void, PushTest>({ run: () => request('/users/me/notification-settings/test', { method: 'POST', timeoutMs: 20_000 }), onDone })

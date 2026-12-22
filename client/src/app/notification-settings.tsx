@@ -1,8 +1,9 @@
-import { BellOff, BellRing } from 'lucide-react-native'
+import { BellOff, BellRing, Send } from 'lucide-react-native'
+import { useState } from 'react'
 
 import { useMe } from '@/api/auth'
-import { useNotificationSettings, useSetNotifications } from '@/api/notices'
-import type { NotificationSettings } from '@/api/types'
+import { useNotificationSettings, useSetNotifications, useTestPush } from '@/api/notices'
+import type { NotificationSettings, PushTest } from '@/api/types'
 import { CheckRow } from '@/components/Form'
 import { Screen } from '@/components/Screen'
 import { Loaded } from '@/components/States'
@@ -13,15 +14,16 @@ import { color } from '@/theme'
 
 type Option = { key: keyof NotificationSettings; title: string; text: string }
 const PHONE: Option[] = [
-  { key: 'pushFriends', title: 'Friends', text: 'Followers, likes, comments, cheers and new records. Without a sound from 10 pm to 8 am.' },
+  { key: 'pushFriends', title: 'Friends', text: 'Followers, likes, comments, cheers, streaks together and challenges. Without a sound from 10 pm to 8 am.' },
   { key: 'pushGym', title: 'Gym', text: 'Notices, plans and join requests.' },
   { key: 'pushFees', title: 'Fees', text: 'Reminders and receipts.' },
-  { key: 'pushReminders', title: 'Streak and badges', text: 'A nudge before your streak ends.' },
+  { key: 'pushReminders', title: 'Streak and badges', text: 'A nudge before your streak, or a streak together, ends.' },
 ]
 const EMAIL: Option[] = [
   { key: 'emailFees', title: 'Fees', text: 'When a fee is due, and a receipt when you pay.' },
   { key: 'emailGym', title: 'Gym', text: 'When you are approved, and pinned notices.' },
-  { key: 'emailFriends', title: 'New followers', text: 'One email a day at most.' },
+  { key: 'emailFriends', title: 'Friends', text: 'New followers, streak invites and challenges.' },
+  { key: 'emailStreaks', title: 'Streak warnings', text: 'When a streak of 7 days or more ends tonight.' },
 ]
 
 export default function NotificationSettingsScreen() {
@@ -49,6 +51,31 @@ export default function NotificationSettingsScreen() {
           {list('By email', EMAIL, now, me?.email ? `Sent to ${me.email}` : 'Your account has no email address, so none are sent.')}
         </>}
       </Loaded>
+      <TestCard on={push === 'on'} />
     </Screen>
+  )
+}
+
+/** Why a notification did or did not reach this phone, from the server's own try. */
+function testText(r: PushTest, on: boolean): { title: string; text: string; ok: boolean } {
+  switch (r.result) {
+    case 'SENT': return { ok: true, title: 'Sent', text: 'It should be on your phone now. If not, check that CALFIT may show notifications, and that battery saver does not block it.' }
+    case 'NO_DEVICE': return { ok: false, title: 'This phone is not registered', text: on ? 'Close the app fully and open it again, then try once more.' : 'Turn on notifications above first. Expo Go cannot get them: use the CALFIT app.' }
+    case 'NOT_CONFIGURED': return { ok: false, title: 'Not set up on the server', text: 'The server cannot send notifications yet. This is on our side.' }
+    case 'FAILED': return { ok: false, title: 'Could not deliver', text: r.error === 'InvalidCredentials' ? 'The app\'s push key is missing on our side (code InvalidCredentials).' : r.error === 'DeviceNotRegistered' ? 'This phone\'s registration is old. Close the app fully and open it again.' : `Delivery failed${r.error ? ` (code ${r.error})` : ''}.` }
+  }
+}
+
+function TestCard({ on }: { on: boolean }) {
+  const [result, setResult] = useState<PushTest | null>(null)
+  const test = useTestPush(setResult)
+  const shown = result && testText(result, on)
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text v="heading">Not getting notifications?</Text>
+      <Text v="small" c={color.mute}>Send one to this phone and see what happens.</Text>
+      {shown && <Row tone={shown.ok ? 'mint' : 'lemon'} title={shown.title} sub={shown.text} />}
+      <Button variant="light" icon={Send} label="Send a test notification" busy={test.isPending} onPress={() => { setResult(null); test.mutate() }} />
+    </Card>
   )
 }

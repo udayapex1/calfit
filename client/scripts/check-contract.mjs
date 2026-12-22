@@ -119,13 +119,24 @@ const TYPES = {
   'PATCH /users/me/notification-settings': 'NotificationSettings',
   'POST /users/me/device-tokens': '{ registered: true }',
   'DELETE /users/me/device-tokens': '{ removed: boolean }',
+  'POST /users/me/notification-settings/test': 'PushTest',
+  'POST /users/me/streak/pause': 'Streak',
+  'DELETE /users/me/streak/pause': 'Streak',
+  'GET /users/me/buddies': 'Buddies',
+  'POST /users/me/buddies/code': 'BuddyCode',
+  'POST /users/me/buddies/join': 'Buddy',
+  'POST /users/me/buddies/invites': '{ status: string; inviteId: string; buddy: Buddy | null }',
+  'POST /users/me/buddies/invites/{inviteId}': '{ status: string; inviteId: string; buddy: Buddy | null }',
+  'GET /users/me/challenges': '{ items: Challenge[] }',
+  'POST /users/me/challenges': 'Challenge',
+  'POST /users/me/challenges/{challengeId}': 'Challenge',
 }
 
 const names = [...new Set(Object.values(TYPES).join(' ').match(/\b[A-Z]\w+/g))]
 const lines = [`import type { ${names.join(', ')} } from '../src/api/types.ts'`]
 let samples = 0
 const missing = []
-for (const file of readdirSync('docs/api').filter((f) => /^(0[1-8]|1[12])/.test(f))) {
+for (const file of readdirSync('docs/api').filter((f) => /^(0[1-8]|1[123])/.test(f))) {
   for (const section of readFileSync(`docs/api/${file}`, 'utf8').split(/^## /m).slice(1)) {
     const route = /^((?:GET|POST|PUT|PATCH|DELETE) \S+):/.exec(section)?.[1]
     if (!route || SKIP.test(route)) continue

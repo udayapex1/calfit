@@ -259,7 +259,7 @@ describe('what reaches a phone', () => {
 
   it('only what a person left on, also through the link in an email', async () => {
     const [a, b] = [await withPhone('sa'), await adult('sb')];
-    const all = { pushFriends: true, pushGym: true, pushFees: true, pushReminders: true, emailFees: true, emailGym: true, emailFriends: true };
+    const all = { pushFriends: true, pushGym: true, pushFees: true, pushReminders: true, emailFees: true, emailGym: true, emailFriends: true, emailStreaks: true };
     expect((await get(a, '/users/me/notification-settings')).json).toEqual(all);
     expect((await patch(a, '/users/me/notification-settings', {})).status).toBe(400);
     expect((await patch(a, '/users/me/notification-settings', { pushFriends: false })).json).toEqual({ ...all, pushFriends: false });

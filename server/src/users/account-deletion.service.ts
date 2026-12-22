@@ -77,6 +77,10 @@ export class AccountDeletionService {
         await tx.streakEvent.deleteMany(own);
         await tx.userBadge.deleteMany(own);
         await tx.streak.deleteMany(own);
+        await tx.streakPause.deleteMany(own);
+        await tx.buddyStreak.deleteMany({ where: { OR: [{ userAId: userId }, { userBId: userId }] } });
+        await tx.buddyInvite.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
+        await tx.challenge.deleteMany({ where: { OR: [{ creatorId: userId }, { opponentId: userId }] } });
         await tx.lift.deleteMany(own);
         await tx.workoutLog.deleteMany(own);
         await tx.like.deleteMany(own);

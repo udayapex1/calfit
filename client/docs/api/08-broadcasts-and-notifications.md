@@ -655,13 +655,14 @@ What may buzz the phone or arrive by email. Everything is on until it is switche
 
 | Switch | Covers |
 |---|---|
-| `pushFriends` | FOLLOW, FOLLOW_REQUEST, LIKE, COMMENT, CHEER, FRIEND_POST. From 22:00 to 08:00 IST these arrive without a sound or pop-up |
+| `pushFriends` | FOLLOW, FOLLOW_REQUEST, LIKE, COMMENT, CHEER, FRIEND_POST, BUDDY_INVITE, BUDDY_UPDATE, CHALLENGE_INVITE, CHALLENGE_UPDATE. From 22:00 to 08:00 IST these arrive without a sound or pop-up |
 | `pushGym` | BROADCAST, NEW_PLAN, JOIN_REQUEST (to owners), JOIN_APPROVED, LIFT_REVIEWED |
 | `pushFees` | FEE_REMINDER, PAYMENT_RECEIVED |
-| `pushReminders` | STREAK_REMINDER, BADGE_EARNED |
+| `pushReminders` | STREAK_REMINDER, BADGE_EARNED, BUDDY_REMINDER |
 | `emailFees` | Fee reminders and receipts |
 | `emailGym` | Approved membership and pinned notices |
-| `emailFriends` | New followers and requests not yet seen in the app, in one email an evening |
+| `emailFriends` | New followers and requests not yet seen in the app, in one email an evening; streak-together invites and challenges right away |
+| `emailStreaks` | "Your streak ends tonight", alone or together, once a streak is 7 days or longer |
 
 Likes of one post share one notification ("Aman and 4 others like your post") and push at most once an hour; comments on one post likewise push once an hour. Emails need `RESEND_API_KEY` and `EMAIL_FROM` on the server, and end with a link (`/email/stop/...`) that turns their switch off without signing in.
 
@@ -675,7 +676,8 @@ Likes of one post share one notification ("Aman and 4 others like your post") an
   "pushReminders": true,
   "emailFees": true,
   "emailGym": true,
-  "emailFriends": true
+  "emailFriends": true,
+  "emailStreaks": true
 }
 ```
 
@@ -701,7 +703,8 @@ Any of the switches. Errors: `VALIDATION_FAILED` (400) for an unknown field or a
   "pushReminders": true,
   "emailFees": true,
   "emailGym": true,
-  "emailFriends": true
+  "emailFriends": true,
+  "emailStreaks": true
 }
 ```
 

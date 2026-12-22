@@ -5,6 +5,7 @@ What was added to the app after the home-screen widgets, ready to put on the pro
 - **Sections 1 to 3** are website copy. Use the text as it is or shorten it.
 - **Sections 4 and 5** are for whoever builds the page: screenshots, and what not to claim.
 - **When to publish:** after the APK from commit `40a483a` (21 December 2026) is released. Older installs don't have the notification settings.
+- **Streaks together, challenges, streak pause and the new badges** need the APK built on 22 December 2026 or later.
 
 ---
 
@@ -62,6 +63,25 @@ Find people at your gym, follow them and see their new records and badges. Like,
 **Share the work, not just the numbers.**
 Post a photo or a few words about your training, and add a profile photo. Your profile brings together your streak, workouts and records.
 
+### Streaks together
+**Two people. One streak.**
+Check in on the same day as a friend and your streak together grows. Pair up with a 6-digit code or its QR code, or invite a friend from their profile. When your friend checks in, you get a nudge: "Your turn!"
+
+- One missed day in a row is forgiven
+- A warning in the evening when your streak together is about to end
+- Keep streaks with up to 10 friends
+
+### Friend challenges
+**Prove it.**
+Challenge a friend for 3, 7 or 14 days: who checks in more, or who lifts the heaviest on one exercise. Watch the score while it runs, and see who won at the end.
+
+### Streak pause and new badges
+**Sick or away? Your streak waits for you.**
+Pause your streak for up to 7 days a month. Earn nine streak badges along the way, from Warm Up at 3 days to Legend at 500.
+
+- Badges: Warm Up (3 days), First Week (7), Two Weeks (14), One Month (30), Iron Habit (60), Century (100), Unstoppable (200), One Year (365), Legend (500)
+- An email warns you on the evening before a long streak (7 days or more) would end
+
 ### Notifications that matter
 **Hear about it, even when the app is closed.**
 Get a pop-up for new followers, comments, friends' records, gym notices, fees and your streak. Friends' news stays silent from 10 pm to 8 am.
@@ -71,7 +91,7 @@ Get a pop-up for new followers, comments, friends' records, gym notices, fees an
 
 ### Email updates
 **Important things reach your inbox too.**
-Fee reminders, payment receipts, membership approval and pinned gym notices arrive by email. New followers come in one email a day at most. Every email has a link to stop them.
+Fee reminders, payment receipts, membership approval, pinned gym notices, streak invites, challenges and streak warnings arrive by email. New followers come in one email a day at most. Every email has a link to stop them.
 
 ### Privacy
 **You decide who sees what.**
@@ -111,6 +131,9 @@ Use a test account with made-up names and photos. Don't show real members, phone
 | Find people | Explore tab | Suggestions from the gym |
 | Notifications | Phone lock screen | A comment and a friend's new record |
 | Notification settings | Account → Notifications | The phone and email switches |
+| Streaks together | Streak → Streaks together | Two friends with 🔥 counts, and the My code sheet with its QR code |
+| Challenge | Streak → Challenges | A running challenge with both scores |
+| Badges | Streak tab | The badge medals, a few earned |
 | Verify lifts (owners) | Owner: Today tab → "lifts to verify" (only shows while a request is waiting) | Two lifts waiting for an answer |
 
 **Suggested order on the page:** personal records, leaderboard, friends and feed, notifications, privacy, gym owners.
@@ -121,7 +144,6 @@ Use a test account with made-up names and photos. Don't show real members, phone
 
 Not in the app today:
 
-- Shared streaks, streak pauses and friend challenges
 - Weekly or monthly competitions, and gym against gym
 - Leaderboards by weight class, gender or across gyms
 - Alerts when your rank changes or someone beats your record

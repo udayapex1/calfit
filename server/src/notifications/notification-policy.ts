@@ -15,6 +15,11 @@ const CATEGORY: Partial<Record<NotificationType, Category>> = {
   PAYMENT_RECEIVED: 'fees',
   STREAK_REMINDER: 'reminders',
   BADGE_EARNED: 'reminders',
+  BUDDY_INVITE: 'friends',
+  BUDDY_UPDATE: 'friends',
+  BUDDY_REMINDER: 'reminders',
+  CHALLENGE_INVITE: 'friends',
+  CHALLENGE_UPDATE: 'friends',
 };
 export const categoryOf = (type: NotificationType): Category => CATEGORY[type] ?? 'gym';
 
@@ -26,6 +31,7 @@ export const SETTINGS = {
   emailFees: true,
   emailGym: true,
   emailFriends: true,
+  emailStreaks: true,
 };
 export type Settings = typeof SETTINGS;
 export const SETTINGS_SELECT = {
@@ -36,10 +42,11 @@ export const SETTINGS_SELECT = {
   emailFees: true,
   emailGym: true,
   emailFriends: true,
+  emailStreaks: true,
 } as const;
 
 export const PUSH_SWITCH = { friends: 'pushFriends', gym: 'pushGym', fees: 'pushFees', reminders: 'pushReminders' } as const;
-export const EMAIL_SWITCH = { friends: 'emailFriends', gym: 'emailGym', fees: 'emailFees', reminders: 'emailGym' } as const;
+export const EMAIL_SWITCH = { friends: 'emailFriends', gym: 'emailGym', fees: 'emailFees', reminders: 'emailStreaks' } as const;
 
 const QUIET_FROM = 22 * 60;
 const QUIET_UNTIL = 8 * 60;
