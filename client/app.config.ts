@@ -53,7 +53,7 @@ const config: ExpoConfig = {
       'expo-location',
       { locationWhenInUsePermission: 'CALFIT checks that you are at the gym when you check in. Your location is not stored.' },
     ],
-    ['expo-notifications', { color: '#12121A' }],
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: '#9A7CF5' }],
     [
       'react-native-android-widget',
       {

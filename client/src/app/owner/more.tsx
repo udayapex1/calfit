@@ -58,7 +58,7 @@ export default function More() {
         <Item icon={FileUp} title="Import members" href="/members/import" />
       </Section>
       <Section title="Settings">
-        <Item icon={Building2} title="Gym details" sub="Address, check-in area and opening hours" href="/gym/edit" />
+        <Item icon={Building2} title="Gym details" sub="Photos, address, check-in area and opening hours" href="/gym/edit" />
         {gym?.code && !member && <Row left={<RowIcon icon={UserRoundPlus} />} title="Train here yourself" sub="Join as a member to check in and build a streak" disabled={join.isPending} onPress={() => join.mutate({ code: gym.code as string, whatsappConsent: false })} />}
         <Item icon={User} title="You" sub="Profile, gyms and sign out" href="/account" />
       </Section>

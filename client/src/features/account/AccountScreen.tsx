@@ -40,7 +40,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
         <Row left={<RowIcon icon={UserPen} />} title="Edit profile" onPress={() => router.push('/edit-profile')} />
         {!me.phone && me.smsAvailable && <Row left={<RowIcon icon={Smartphone} />} title="Add your mobile number" sub="Optional. Gyms that added you by number can then find you" onPress={() => router.push('/verify-phone')} />}
         <Row left={<RowIcon icon={Building2} />} title="Gyms and roles" sub={current ? `${current.gymName} · ${ROLE_NAME[current.role]}` : undefined} onPress={() => router.push('/gyms')} />
-        {current && current.role !== 'OWNER' && <Row left={<RowIcon icon={MapPin} />} title={`About ${current.gymName}`} sub="Address, opening hours and holidays" onPress={() => router.push('/gym/info')} />}
+        {current && current.role !== 'OWNER' && <Row left={<RowIcon icon={MapPin} />} title={`About ${current.gymName}`} sub="Photos, address, opening hours and holidays" onPress={() => router.push('/gym/info')} />}
         {!member && <Row left={<RowIcon icon={Award} />} title="Your streak and badges" onPress={() => router.push('/streak')} />}
         {!member && <Row left={<RowIcon icon={Dumbbell} />} title="Your training" sub="Workouts, records and leaderboard" onPress={() => router.push('/profile')} />}
         {!member && <Row left={<RowIcon icon={Compass} />} title="Friends" sub="Find people and see their activity" onPress={() => router.push('/explore')} />}
