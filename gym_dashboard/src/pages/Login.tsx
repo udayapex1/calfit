@@ -11,7 +11,8 @@ declare global {
   }
 }
 
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
+// Public: Google shows it to every visitor. The same web client the API accepts.
+const CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '839826826286-oo1vtkul0vkj9jharh22rrkjjjqs6ici.apps.googleusercontent.com'
 
 function loadGoogle(): Promise<void> {
   if (window.google?.accounts) return Promise.resolve()
