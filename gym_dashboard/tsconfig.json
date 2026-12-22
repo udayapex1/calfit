@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "node"],
+    "paths": { "@shared/*": ["../client/src/api/*"], "@lib/*": ["../client/src/lib/*"] }
+  },
+  "include": ["src", "vite.config.ts", "../client/src/api/auth-fetch.ts", "../client/src/api/errors.ts", "../client/src/api/types.ts", "../client/src/api/openapi.d.ts", "../client/src/lib/dates.ts", "../client/src/lib/format.ts", "../client/src/lib/validate.ts"]
+}

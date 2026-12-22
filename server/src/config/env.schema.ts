@@ -15,6 +15,13 @@ const envObjectSchema = z
     // user would share one per-IP OTP limit. Never set it higher than the real number: the extra
     // X-Forwarded-For entries come from the caller and could be faked.
     TRUST_PROXY_HOPS: intWithDefault(0, 0, 10),
+    // Websites allowed to call the API from a browser (the gym owner dashboard), comma separated, for example
+    // "https://dashboard.calfit.callora.co.in,http://localhost:5173". Empty: no website may (the app is not a website).
+    WEB_ORIGINS: z
+      .string()
+      .default('')
+      .transform((v) => v.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean))
+      .refine((list) => list.every((o) => /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o)), 'WEB_ORIGINS must be origins like https://dashboard.example.com'),
     DATABASE_URL: z
       .string()
       .min(1, 'DATABASE_URL is required')

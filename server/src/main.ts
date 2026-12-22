@@ -22,6 +22,20 @@ async function bootstrap(): Promise<void> {
   const proxyHops = config.get('TRUST_PROXY_HOPS', { infer: true });
   if (proxyHops > 0) app.set('trust proxy', proxyHops);
 
+  // The owner dashboard is a website on another domain. Only the listed sites may call the API from a browser.
+  // Sign-in uses the Authorization header, not cookies, so no credentials are allowed across sites.
+  const webOrigins = config.get('WEB_ORIGINS', { infer: true });
+  if (webOrigins.length > 0) {
+    app.enableCors({
+      origin: webOrigins,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id'],
+      exposedHeaders: ['X-Request-Id', 'Content-Disposition'],
+      credentials: false,
+      maxAge: 600,
+    });
+  }
+
   // API docs are for development only; they are not served in production.
   if (config.get('NODE_ENV', { infer: true }) !== 'production') {
     const document = SwaggerModule.createDocument(
