@@ -1,84 +1,152 @@
+import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import { Award, BadgeCheck, Ellipsis, Heart, MapPin, MessageCircle } from 'lucide-react-native'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
+import Svg, { Circle, Text as SvgText } from 'react-native-svg'
 
 import { useDeletePost, useLike } from '@/api/social'
-import type { FeedPost } from '@/api/types'
+import type { FeedPost, PostRecord } from '@/api/types'
+import { Db, Ib, Ic, T } from '@/components/kit'
 import { Confirm } from '@/components/Sheet'
-import { Text } from '@/components/Text'
-import { Avatar, Card, IconButton, RowIcon } from '@/components/ui'
+import { Avatar } from '@/components/ui'
 import { ago } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { frameRatio, gain, postTitle } from '@/lib/social'
 import { setText } from '@/lib/workout'
 import { toast } from '@/state/toast'
-import { color, radius } from '@/theme'
+import { color, font } from '@/theme'
 
 import { openPerson } from './PersonRow'
 import { ReportSheet } from './ReportSheet'
+
+/** A new best lift: the lavender plate with the weight on it. */
+export function RecordDisc({ r, size }: { r: Pick<PostRecord, 'weightKg' | 'name'>; size: number }) {
+  const kg = r.weightKg == null ? '–' : String(Math.round(r.weightKg * 10) / 10)
+  return (
+    <Svg width={size} height={size} viewBox="0 0 200 200" accessibilityLabel={`${kg} kilograms, ${r.name}`}>
+      <Circle cx={100} cy={106} r={86} fill="#8F74E3" fillOpacity={0.35} />
+      <Circle cx={100} cy={100} r={87} fill="#211D2E" />
+      {[84, 79.5, 57, 53].map((rr, i) => <Circle key={rr} cx={100} cy={100} r={rr} fill="none" stroke="#fff" strokeOpacity={i % 2 ? 0.05 : 0.16} />)}
+      <Circle cx={100} cy={100} r={49} fill={color.lav} />
+      <SvgText x={100} y={108} fontFamily={font.extra} fontSize={kg.length > 3 ? 34 : 44} textAnchor="middle" fill={color.ink}>{kg}</SvgText>
+      <SvgText x={100} y={124} fontFamily={font.bold} fontSize={12} textAnchor="middle" fill={color.ink} fillOpacity={0.7}>kg</SvgText>
+    </Svg>
+  )
+}
 
 /** `alone`: on its own screen, where the whole text shows and the comments follow below. */
 export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: boolean; onDeleted?: () => void }) {
   const [menu, setMenu] = useState(false)
   const like = useLike()
+  const last = useRef(0)
   const remove = useDeletePost(() => { setMenu(false); toast('Post deleted'); onDeleted?.() })
   const { author, caption, photo, records, badge, likedByMe, likesCount, commentsCount } = post
   const open = alone ? undefined : () => router.push({ pathname: '/posts/[id]', params: { id: post.postId } })
-  const name = post.isMine ? 'You' : author.name
+  const name = post.isMine ? 'You' : (author.name ?? author.username ?? 'Someone')
+  const hype = (on: boolean) => {
+    if (like.isPending) return
+    if (on) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+    like.mutate({ postId: post.postId, on })
+  }
+  // A second tap within 300 ms hypes the post; one tap opens it.
+  const tapMedia = () => {
+    const t = Date.now()
+    if (t - last.current < 300) { if (!likedByMe) hype(true); last.current = 0; return }
+    last.current = t
+  }
+  const title = postTitle(post)
+  const textOnly = post.kind === 'POST' && !photo && !!caption
   return (
-    <Card style={{ gap: 12, padding: 16 }}>
+    <View style={{ gap: 10 }}>
       <View style={s.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel={[name, postTitle(post), ago(post.createdAt)].filter(Boolean).join(', ')} accessibilityHint="Opens the profile" onPress={() => openPerson(author.userId)} style={({ pressed }) => [s.head, { flex: 1 }, pressed && { opacity: 0.7 }]}>
-          <Avatar name={author.name} url={author.avatarUrl} />
+        <Pressable accessibilityRole="button" accessibilityLabel={[name, title, ago(post.createdAt)].filter(Boolean).join(', ')} accessibilityHint="Opens the profile" onPress={() => openPerson(author.userId)} style={({ pressed }) => [s.who, pressed && { opacity: 0.7 }]}>
+          <Avatar name={author.name} url={author.avatarUrl} size={38} />
           <View style={{ flex: 1 }}>
-            <Text><Text v="strong">{name}</Text> {postTitle(post)}</Text>
-            <Text v="small" c={color.mute}>{ago(post.createdAt)}</Text>
+            <T w={7} numberOfLines={1}>{name}</T>
+            {!!title && <T s={14} c={color.mute} numberOfLines={1}>{title}</T>}
           </View>
         </Pressable>
-        <IconButton icon={Ellipsis} label={post.isMine ? 'Delete this post' : 'Report this post'} tone="soft" size={36} onPress={() => setMenu(true)} />
+        <T s={14} c={color.mute}>{ago(post.createdAt)}</T>
+        <Ib n="more" t={post.isMine ? 'Delete this post' : 'Report this post'} on={() => setMenu(true)} style={{ marginLeft: -6 }} />
       </View>
-      {!!caption && <Text numberOfLines={alone ? undefined : 8} onPress={open}>{caption}</Text>}
-      {photo && (
-        <Pressable accessibilityRole="image" accessibilityLabel={`Photo by ${name === 'You' ? 'you' : name}`} disabled={!open} onPress={open}>
-          <Image source={photo.url} recyclingKey={photo.url} contentFit="cover" transition={200} style={[s.photo, { aspectRatio: alone ? photo.width / photo.height : frameRatio(photo) }]} />
-        </Pressable>
-      )}
-      {records.map((r) => (
-        <View key={r.exercise} style={[s.box, { backgroundColor: color.sun }]}>
-          <View style={{ flex: 1 }}><Text v="strong">{r.name}</Text><Text v="small" c={color.inkSoft}>{gain(r)}</Text></View>
-          {r.verified && <BadgeCheck size={22} color={color.ink} fill={color.mint} accessibilityLabel="Verified" />}
-          <Text v="heading" num>{setText(r)}</Text>
-        </View>
-      ))}
-      {badge && <View style={[s.box, { backgroundColor: color.lemon }]}><RowIcon icon={Award} tone="white" /><Text v="strong" style={{ flex: 1 }}>{badge.name}</Text><Text v="heading" num>{badge.threshold}</Text></View>}
-      {post.kind === 'CHECK_IN' && <View style={[s.box, { backgroundColor: color.mint }]}><RowIcon icon={MapPin} tone="white" /><Text v="strong" style={{ flex: 1 }}>{post.gymName ?? 'At the gym'}</Text></View>}
-      <View style={{ flexDirection: 'row', gap: 22 }}>
+
+      {textOnly
+        ? <Pressable disabled={!open} onPress={open} style={s.words}><T s={21} w={8} style={{ lineHeight: 27 }} numberOfLines={alone ? undefined : 10}>{caption}</T></Pressable>
+        : <>
+            {photo && (
+              <Pressable accessibilityRole="image" accessibilityLabel={`Photo by ${name === 'You' ? 'you' : name}. Tap twice to hype`} onPress={() => { tapMedia(); if (open) setTimeout(() => { if (last.current) { last.current = 0; open() } }, 310) }} style={s.media}>
+                <Image source={photo.url} recyclingKey={photo.url} contentFit="cover" transition={200} style={{ width: '100%', aspectRatio: alone ? photo.width / photo.height : frameRatio(photo), backgroundColor: color.soft }} />
+              </Pressable>
+            )}
+            {records.map((r) => (
+              <View key={r.exercise} style={[s.media, s.pr]}>
+                <RecordDisc r={r} size={132} />
+                <View style={{ flex: 1 }}>
+                  <T s={24} w={8} numberOfLines={2}>{r.name}</T>
+                  <T s={14} w={7} c={color.inkSoft} style={{ marginTop: 4 }}>{setText(r)}{r.verified ? ', verified' : ''}</T>
+                  <T s={14} c={color.inkSoft}>{gain(r)}</T>
+                </View>
+              </View>
+            ))}
+            {badge && (
+              <View style={[s.media, s.streak]} accessible accessibilityLabel={`${badge.threshold} day streak, ${badge.name}`}>
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><T s={58} w={8} c={color.onInk}>{badge.threshold}</T><Db s={34} dark /></View>
+                  <T s={14} w={7} c={color.lav}>days in a row</T>
+                </View>
+                <Dots n={badge.threshold} />
+              </View>
+            )}
+            {post.kind === 'CHECK_IN' && (
+              <View style={[s.media, s.checkIn]}>
+                <Ic n="pin" c={color.acc} s={30} />
+                <T s={21} w={8} style={{ flex: 1 }} numberOfLines={2}>{post.gymName ?? 'At the gym'}</T>
+              </View>
+            )}
+            {!!caption && <T style={{ paddingHorizontal: 6 }} numberOfLines={alone ? undefined : 6} onPress={open}>{caption}</T>}
+          </>}
+
+      <View style={s.actions}>
         <Pressable
-          accessibilityRole="button" accessibilityState={{ selected: likedByMe }} accessibilityLabel={`Like. ${plural(likesCount, 'like')}`} hitSlop={6}
-          disabled={like.isPending} onPress={() => like.mutate({ postId: post.postId, on: !likedByMe })} style={({ pressed }) => [s.like, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button" accessibilityState={{ selected: likedByMe }} accessibilityLabel={`Hype. ${plural(likesCount, 'hype')}`} hitSlop={4}
+          onPress={() => hype(!likedByMe)} style={({ pressed }) => [s.pill, likedByMe && { backgroundColor: color.lav }, pressed && { opacity: 0.75 }]}
         >
-          <Heart size={22} strokeWidth={2.2} color={likedByMe ? color.danger : color.ink} fill={likedByMe ? color.danger : 'none'} />
-          <Text v="label" num c={likesCount ? color.ink : color.mute}>{likesCount ? plural(likesCount, 'like') : 'Like'}</Text>
+          <Ic n="hype" s={21} />
+          {likesCount > 0 && <T s={14} w={7}>{likesCount}</T>}
         </Pressable>
         {!alone && (
-          <Pressable accessibilityRole="button" accessibilityLabel={commentsCount ? plural(commentsCount, 'comment') : 'Comment'} hitSlop={6} onPress={open} style={({ pressed }) => [s.like, pressed && { opacity: 0.6 }]}>
-            <MessageCircle size={21} strokeWidth={2.2} color={color.ink} />
-            <Text v="label" num c={commentsCount ? color.ink : color.mute}>{commentsCount ? plural(commentsCount, 'comment') : 'Comment'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={commentsCount ? plural(commentsCount, 'comment') : 'Comment'} hitSlop={4} onPress={open} style={({ pressed }) => [s.pill, pressed && { opacity: 0.75 }]}>
+            <Ic n="msg" s={21} />
+            {commentsCount > 0 && <T s={14} w={7}>{commentsCount}</T>}
           </Pressable>
         )}
       </View>
       {post.isMine
         ? <Confirm open={menu} onClose={() => setMenu(false)} title="Delete this post?" text={post.kind === 'POST' ? 'The post, its photo and its comments are deleted for everyone.' : 'It leaves the feed for everyone. Your record, badge or check-in stays.'} action="Delete post" danger busy={remove.isPending} onConfirm={() => remove.mutate(post.postId)} />
         : <ReportSheet open={menu} onClose={() => setMenu(false)} about="posts" id={post.postId} />}
-    </Card>
+    </View>
+  )
+}
+
+/** Up to four weeks of days, filled. */
+function Dots({ n }: { n: number }) {
+  const z = Math.min(28, n)
+  return (
+    <View style={{ width: 11 * 7 + 8 * 6, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {Array.from({ length: 28 }, (_, i) => <View key={i} style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: i === z - 1 ? color.white : color.lav, opacity: i < z ? 1 : 0.2 }} />)}
+    </View>
   )
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  box: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.field, paddingHorizontal: 14, paddingVertical: 8 },
-  photo: { width: '100%', borderRadius: radius.field, backgroundColor: color.line },
-  like: { alignSelf: 'flex-start', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  words: { borderRadius: 26, padding: 20, backgroundColor: color.soft },
+  media: { borderRadius: 26, overflow: 'hidden' },
+  pr: { height: 156, flexDirection: 'row', alignItems: 'center', gap: 18, paddingLeft: 14, paddingRight: 16, backgroundColor: color.pale },
+  streak: { height: 156, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, backgroundColor: color.ink },
+  checkIn: { minHeight: 96, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 22, backgroundColor: color.soft },
+  actions: { flexDirection: 'row', gap: 8 },
+  pill: { height: 36, borderRadius: 99, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: color.soft },
 })

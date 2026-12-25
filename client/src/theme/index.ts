@@ -1,31 +1,41 @@
 import { Platform, type TextStyle } from 'react-native'
 
-/** Every colour of the app. From the CALFIT design reference; `danger` is the only addition. */
+/** Every colour of the app. Lavender and off-white, from the new CALFIT design; the pastels stay for status. */
 export const color = {
-  ink: '#12121A',
-  app: '#F5F5F3',
-  page: '#E4DCFB',
+  ink: '#1B1826',
+  app: '#FBF9F5',
+  page: '#F0EBF8',
   white: '#FFFFFF',
   lav: '#B7A0FB',
+  /** Pale lavender: avatars without a photo, pills, the PR tile. */
+  pale: '#D9CCFD',
+  /** Soft lavender: quiet buttons, fields, the segmented control. */
+  soft: '#F0EBF8',
+  /** Lavender text and icons on light surfaces. Lavender itself is too light for text. */
+  acc: '#6A48DD',
   sun: '#FFBD59',
   sky: '#A9CAFF',
   rose: '#FFA8F5',
   lemon: '#FFE24A',
   mint: '#B5EBC3',
   violet: '#9A7CF5',
-  focus: '#6B4CE6',
+  focus: '#6A48DD',
   /** Secondary text on white and on the app background. On pastels use `inkSoft`. */
-  mute: '#66666F',
-  inkSoft: 'rgba(18,18,26,0.74)',
-  line: '#DDDDE3',
-  inkWash: 'rgba(18,18,26,0.08)',
-  scrim: 'rgba(18,18,26,0.5)',
+  mute: '#6B6678',
+  /** Secondary text on Ink. */
+  onInkMute: '#A9A2BC',
+  inkSoft: 'rgba(27,24,38,0.74)',
+  line: '#ECE7EF',
+  inkWash: 'rgba(27,24,38,0.07)',
+  scrim: 'rgba(27,24,38,0.5)',
   // On Ink surfaces:
-  onInk: '#FFFFFF',
-  onInkSoft: 'rgba(255,255,255,0.75)',
+  onInk: '#FBF9F5',
+  onInkSoft: 'rgba(251,249,245,0.75)',
   onInkCard: 'rgba(255,255,255,0.1)',
   onInkTrack: 'rgba(255,255,255,0.15)',
-  danger: '#B3261E',
+  danger: '#C23B31',
+  /** The unread dot. */
+  alert: '#E5372B',
   dangerWash: '#FFE1DE',
 } as const
 
@@ -38,6 +48,8 @@ export const radius = { field: 18, card: 24, section: 36, pill: 999 } as const
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 28 } as const
 export const MAX_WIDTH = 620
 export const TAB_BAR_HEIGHT = 68
+/** The member dock: the bar plus the centre button that rises above it. */
+export const DOCK_HEIGHT = 60
 
 export const font = { medium: 'Urbanist_500Medium', bold: 'Urbanist_700Bold', extra: 'Urbanist_800ExtraBold' } as const
 
@@ -58,5 +70,5 @@ export const type = {
 export const floating = Platform.select({
   ios: { shadowColor: color.ink, shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
   android: { elevation: 10 },
-  default: { boxShadow: '0 12px 28px rgba(18,18,26,0.22)' },
+  default: { boxShadow: '0 12px 28px rgba(27,24,38,0.22)' },
 })

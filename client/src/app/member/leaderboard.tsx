@@ -1,3 +1,3 @@
-import { LeaderboardScreen } from '@/features/training/LeaderboardScreen'
+import { AuraScreen } from '@/features/training/AuraScreen'
 
-export default function Page() { return <LeaderboardScreen /> }
+export default function Page() { return <AuraScreen /> }

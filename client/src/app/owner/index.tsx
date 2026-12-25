@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
-import { ChevronRight, Megaphone, QrCode, Share2, TrendingUp, UserPlus, UserRoundCheck, type LucideIcon } from 'lucide-react-native'
-import { Pressable, Share, StyleSheet, View } from 'react-native'
+import { ChevronRight, Megaphone, Monitor, QrCode, Share2, TrendingUp, UserPlus, UserRoundCheck, type LucideIcon } from 'lucide-react-native'
+import { Linking, Pressable, Share, StyleSheet, View } from 'react-native'
 
 import { useDashboard, useGym } from '@/api/gyms'
 import { BarChart } from '@/components/BarChart'
@@ -17,6 +17,8 @@ import { formatDay, monthTitle, weekday } from '@/lib/dates'
 import { plural, rupees } from '@/lib/format'
 import { useAccess, useGymId } from '@/state/current'
 import { color } from '@/theme'
+
+const DASHBOARD_URL = 'https://dashboard.calfit.co.in'
 
 const Action = ({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.action, pressed && { opacity: 0.7 }]}>
@@ -35,6 +37,7 @@ export default function OwnerHome() {
     <Screen refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); void refetch() }}>
       <GymHeader />
       <AccessBanner />
+      <Row left={<RowIcon icon={Monitor} tone="lav" />} title="Manage your gym on the web" sub="dashboard.calfit.co.in: members, fees, imports and more on a big screen" onPress={() => void Linking.openURL(DASHBOARD_URL)} />
       <Loaded query={query} rows={5} height={120}>
         {(d) => <>
           <Card tone="lav" style={{ borderRadius: 36, padding: 24, overflow: 'hidden', gap: 2 }}>

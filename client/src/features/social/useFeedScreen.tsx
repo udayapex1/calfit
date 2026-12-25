@@ -11,7 +11,7 @@ import { Avatar, Row, RowIcon } from '@/components/ui'
 import { PostCard } from './PostCard'
 
 /** The feed as the rows of a ListScreen: Home puts its own cards on top, Activity shows it alone. */
-export function useFeedScreen(explore: '/member/explore' | '/explore') {
+export function useFeedScreen(explore: '/explore' = '/explore') {
   const [scope, setScope] = useState<FeedScope>('following')
   const list = useFeed(scope)
   const { data: me } = useMe()

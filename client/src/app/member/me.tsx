@@ -1,3 +1,3 @@
-import { ProfileScreen } from '@/features/training/ProfileScreen'
+import { YouScreen } from '@/features/member/YouScreen'
 
-export default function Page() { return <ProfileScreen /> }
+export default function Page() { return <YouScreen /> }
