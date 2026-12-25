@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { isUploadAnswer, sign } from './cloudinary.js';
 import type { UploadedPhoto } from './media.schemas.js';
 
-type Purpose = 'POST' | 'AVATAR' | 'GYM';
+type Purpose = 'POST' | 'AVATAR' | 'GYM' | 'CHAT';
 type MediaDb = Pick<Prisma.TransactionClient, 'mediaUpload' | 'postMedia'>;
 
 const MAX_UPLOADS_PER_DAY = 60;
@@ -20,8 +20,8 @@ const CLEAN_BATCH = 100;
 const CLOUDINARY_TIMEOUT_MS = 10_000;
 
 // Never larger than needed on a phone. Cloudinary picks the format and quality for each phone (f_auto, q_auto).
-const SHOWN = { POST: 'c_limit,w_1080,f_auto,q_auto', AVATAR: 'c_fill,g_auto,w_256,h_256,f_auto,q_auto', GYM: 'c_limit,w_1280,f_auto,q_auto' } as const;
-const FOLDER = { POST: 'posts', AVATAR: 'avatars', GYM: 'gyms' } as const;
+const SHOWN = { POST: 'c_limit,w_1080,f_auto,q_auto', AVATAR: 'c_fill,g_auto,w_256,h_256,f_auto,q_auto', GYM: 'c_limit,w_1280,f_auto,q_auto', CHAT: 'c_limit,w_1080,f_auto,q_auto' } as const;
+const FOLDER = { POST: 'posts', AVATAR: 'avatars', GYM: 'gyms', CHAT: 'chats' } as const;
 
 // Photos go straight from the phone to Cloudinary. This server signs each upload, accepts a photo only with
 // Cloudinary's own signed answer, and deletes photos that are no longer used.
@@ -78,6 +78,11 @@ export class MediaService implements OnModuleDestroy {
   async release(tx: Pick<MediaDb, 'mediaUpload'>, publicIds: readonly string[]): Promise<void> {
     if (publicIds.length === 0) return;
     await tx.mediaUpload.updateMany({ where: { publicId: { in: [...publicIds] } }, data: { deleteAt: new Date() } });
+  }
+
+  // A photo that is in use until `at`, then deleted: chat photos last 24 hours, an opened one-time photo minutes.
+  async expireAt(tx: Pick<MediaDb, 'mediaUpload'>, publicId: string, at: Date): Promise<void> {
+    await tx.mediaUpload.updateMany({ where: { publicId }, data: { deleteAt: at } });
   }
 
   async releasePost(tx: MediaDb, postId: string): Promise<void> {

@@ -8,6 +8,7 @@ import { useMyCheckIns, useStreak } from '@/api/check-ins'
 import { useCircles } from '@/api/circle'
 import { useMyFees } from '@/api/fees'
 import { useBroadcasts, useNotifications } from '@/api/notices'
+import { useChatsUnread } from '@/api/chat'
 import { queryClient } from '@/api/query'
 import { useConnections, useFeed, type FeedScope } from '@/api/social'
 import type { FeedPost, Streak } from '@/api/types'
@@ -23,7 +24,7 @@ import { streakLine } from '@/lib/streak'
 import { useAccess, useCurrent, useGymId } from '@/state/current'
 import { color } from '@/theme'
 
-const KEYS = ['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications', 'me-buddies', 'me-circle', 'me-challenges', 'people']
+const KEYS = ['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications', 'me-buddies', 'me-circle', 'me-chats-unread', 'me-challenges', 'people']
 
 export default function MemberHome() {
   const gymId = useGymId()
@@ -55,11 +56,13 @@ export default function MemberHome() {
   )
 }
 
-/** The logo, then search, the bell and a new post. */
+/** The logo, then search, the inbox and a new post. */
 function Head() {
   const { data: me } = useMe()
   const current = useCurrent()
-  const unread = useNotifications().items.some((n) => !n.readAt)
+  const noticed = useNotifications().items.some((n) => !n.readAt)
+  const messages = useChatsUnread(me?.ageGroup === 'ADULT').data?.unread ?? 0
+  const unread = noticed || messages > 0
   return (
     <View style={s.head}>
       <Pressable accessibilityRole="button" accessibilityLabel={`CALFIT, ${current?.gymName ?? ''}. Switch gym or role`} onPress={() => router.push('/gyms')} style={({ pressed }) => [s.brand, pressed && { opacity: 0.7 }]}>
@@ -67,7 +70,7 @@ function Head() {
         <T s={25} w={8}>calfit</T>
       </Pressable>
       <Ib n="find" t="Find people" on={() => router.push('/explore')} />
-      <Ib n="bell" t="Notifications" on={() => router.push('/notifications')} dot={unread && color.alert} />
+      <Ib n="msg" t={messages > 0 ? `Inbox, ${messages} new ${messages === 1 ? 'chat' : 'chats'}` : 'Inbox'} on={() => router.push({ pathname: '/inbox', params: messages > 0 || !noticed ? {} : { tab: 'activity' } })} dot={unread && color.alert} />
       {me?.ageGroup === 'ADULT' && <Ib n="plus" t="New post" on={() => router.push('/posts/new')} />}
     </View>
   )

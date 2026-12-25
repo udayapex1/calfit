@@ -7,6 +7,7 @@ import { isUuid } from '../common/uuid.js';
 import { holidayRule } from '../check-ins/streak-engine.js';
 import type { IsExcused } from '../check-ins/streak-engine.js';
 import { conflict, tooMany } from '../gyms/gym-errors.js';
+import { ChatsService } from '../chats/chats.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { NotificationInput } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -57,6 +58,7 @@ export class CirclesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly chats: ChatsService,
   ) {}
 
   // ---------------------------------------------------------------- reading
@@ -148,6 +150,7 @@ export class CirclesService {
     const done = await this.prisma.circleMember.updateMany({ where: { id: row.id, status: 'PENDING' }, data: { status: 'ACCEPTED', joinedAt: new Date() } });
     if (done.count === 0) throw inviteNotFound();
     await this.tell([row.ownerId], me, row.ownerId, `${name ?? 'Your friend'} joined your circle`, 'On days everyone checks in, your homie streak grows.', 'joined');
+    await this.chats.note(row.ownerId, `${firstName(name)} joined`);
     return { status: 'ACCEPTED' as const, inviteId: row.id, circle: await this.circle(me, row.ownerId) };
   }
 
@@ -164,6 +167,7 @@ export class CirclesService {
     const row = await this.prisma.circleMember.findUnique({ where: { ownerId_memberId: { ownerId: me, memberId: userId } } });
     if (!row) throw notInCircle();
     await this.drop(row.id, me, userId, row.status === 'ACCEPTED');
+    if (row.status === 'ACCEPTED') await this.chats.note(me, `${await this.nameOf(me)} removed ${await this.nameOf(userId)}`);
   }
 
   // A homie leaves someone's circle, or turns down an invite they already said yes to.
@@ -172,6 +176,7 @@ export class CirclesService {
     const row = await this.prisma.circleMember.findUnique({ where: { ownerId_memberId: { ownerId, memberId: me } } });
     if (!row) throw notInCircle();
     await this.drop(row.id, ownerId, me, row.status === 'ACCEPTED');
+    if (row.status === 'ACCEPTED') await this.chats.note(ownerId, `${await this.nameOf(me)} left`);
   }
 
   // Ends everything between two people, for a block.
@@ -225,6 +230,10 @@ export class CirclesService {
     });
     if (!user) throw adultsOnly();
     return user;
+  }
+
+  private async nameOf(id: string): Promise<string> {
+    return firstName((await this.prisma.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? null);
   }
 
   // The owner and the accepted homies, active accounts only.

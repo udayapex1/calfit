@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { BadgeCheck, Ban, Dumbbell, Ellipsis, Flag, Flame, Lock, PartyPopper, Swords, UserMinus, Users } from 'lucide-react-native'
+import { BadgeCheck, Ban, Dumbbell, Ellipsis, Flag, Flame, Lock, MessageCircle, PartyPopper, Swords, UserMinus, Users } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { useMe } from '@/api/auth'
+import { useOpenDirect } from '@/api/chat'
 import { useCircles, useInviteHomie } from '@/api/circle'
 import { useBlock, useCheer, usePerson, usePersonPosts, useRemoveFollower } from '@/api/social'
 import { useBuddies, useInviteBuddy } from '@/api/together'
@@ -68,6 +69,7 @@ function Top({ p }: { p: PersonProfile }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <FollowButton person={p} />
           <CircleButton p={p} />
+          <MessageButton p={p} />
           {relation.friends && <Button variant="light" icon={PartyPopper} label={p.canCheer ? 'Cheer' : 'Cheered today'} disabled={!p.canCheer} onPress={() => setCheering(true)} />}
         </View>
       )}
@@ -96,6 +98,20 @@ function Top({ p }: { p: PersonProfile }) {
       <View style={{ gap: 8 }}>{CHEERS.map((c) => <Button key={c.kind} variant="light" label={c.label} busy={cheer.isPending && cheer.variables.kind === c.kind} disabled={cheer.isPending} onPress={() => cheer.mutate({ userId: p.userId, kind: c.kind })} />)}</View>
     </Sheet>
   </>
+}
+
+/** A chat with friends, homies and streak partners. The server decides; this only hides it where it would say no. */
+function MessageButton({ p }: { p: PersonProfile }) {
+  const { data: me } = useMe()
+  const adult = me?.ageGroup === 'ADULT'
+  const circles = useCircles(adult)
+  const buddies = useBuddies()
+  const open = useOpenDirect((chat) => router.push({ pathname: '/chat/[id]', params: { id: chat.chatId } }))
+  if (!adult) return null
+  const homie = !!circles.data && [circles.data.circle, ...circles.data.memberOf].some((c) => c.people.some((x) => x.person.userId === p.userId))
+  const partner = buddies.data?.items.some((b) => b.partner.userId === p.userId)
+  if (!p.relation.friends && !homie && !partner) return null
+  return <Button variant="light" icon={MessageCircle} label="Message" busy={open.isPending} onPress={() => open.mutate(p.userId)} />
 }
 
 /** Into my circle of homies: they get an invite and must say yes. */

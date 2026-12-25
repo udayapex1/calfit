@@ -89,8 +89,19 @@ export class AccountDeletionService {
         await tx.cheer.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
         // What others were told about this person carries the name.
         await tx.notification.deleteMany({
-          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'COMMENT', 'CHEER', 'FRIEND_POST', 'JOIN_REQUEST'] }, data: { path: ['userId'], equals: userId } },
+          where: { type: { in: ['FOLLOW', 'FOLLOW_REQUEST', 'LIKE', 'COMMENT', 'CHEER', 'FRIEND_POST', 'JOIN_REQUEST', 'CIRCLE_INVITE', 'CIRCLE_UPDATE', 'CIRCLE_POKE'] }, data: { path: ['userId'], equals: userId } },
         });
+        await tx.circleMember.deleteMany({ where: { OR: [{ ownerId: userId }, { memberId: userId }] } });
+        await tx.homieStreak.deleteMany({ where: { ownerId: userId } });
+        await tx.circlePoke.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
+        await tx.notification.deleteMany({
+          where: { type: { in: ['CIRCLE_INVITE', 'CIRCLE_UPDATE', 'CIRCLE_POKE'] }, data: { path: ['ownerId'], equals: userId } },
+        });
+        // Their messages, their own Homies chat and every one-to-one chat with them.
+        await tx.message.deleteMany({ where: { senderId: userId } });
+        await tx.chat.deleteMany({ where: { OR: [{ ownerId: userId }, { userAId: userId }, { userBId: userId }] } });
+        await tx.messageView.deleteMany(own);
+        await tx.chatRead.deleteMany(own);
         await tx.mute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } });
         await tx.comment.deleteMany({ where: { authorId: userId } });
         await tx.post.deleteMany({ where: { authorId: userId } });

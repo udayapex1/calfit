@@ -191,6 +191,7 @@ enum NotificationType {
   CIRCLE_INVITE // someone asked you into their circle of homies
   CIRCLE_UPDATE // a homie joined, or the whole circle checked in
   CIRCLE_POKE // a homie is waiting for your check-in
+  MESSAGE // a chat message: pushed only, never stored in the notification list
 }
 
 enum BuddyStatus {
@@ -341,6 +342,7 @@ model User {
   circleOwned          CircleMember[]        @relation("CircleOwner")
   circlesJoined        CircleMember[]        @relation("CircleMember")
   homieStreak          HomieStreak?
+  messagesSent         Message[]
 
   @@index([status])
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_username_trgm")
@@ -1475,4 +1477,82 @@ model CirclePoke {
   @@id([fromId, toId, day])
   @@index([toId, day])
   @@map("circle_pokes")
+}
+
+enum ChatKind {
+  DIRECT // two people
+  HOMIES // the group of one circle: its owner and the accepted homies, as they are now
+}
+
+enum MessageKind {
+  TEXT
+  PHOTO
+  SYSTEM // "Aman joined", "You removed Neha"
+}
+
+// A conversation. DIRECT is stored once per pair (smaller id first); HOMIES once per circle owner. Members of a HOMIES
+// chat are not stored: they follow the circle, so leaving the circle leaves the chat.
+model Chat {
+  id            String    @id @default(uuid()) @db.Uuid
+  kind          ChatKind
+  userAId       String?   @db.Uuid // DIRECT
+  userBId       String?   @db.Uuid // DIRECT
+  ownerId       String?   @unique @db.Uuid // HOMIES
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  messages Message[]
+  reads    ChatRead[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("chats")
+}
+
+// A photo lasts 24 hours. In a DIRECT chat the other person can open it once (viewOnce).
+model Message {
+  id            String      @id @default(uuid()) @db.Uuid
+  chatId        String      @db.Uuid
+  senderId      String?     @db.Uuid // null for SYSTEM
+  kind          MessageKind
+  body          String?     @db.VarChar(1000)
+  photoUrl      String?
+  photoPublicId String?
+  photoWidth    Int?
+  photoHeight   Int?
+  viewOnce      Boolean     @default(false)
+  expiresAt     DateTime? // photos only
+  createdAt     DateTime    @default(now())
+
+  chat   Chat          @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender User?         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  views  MessageView[]
+
+  @@index([chatId, createdAt])
+  @@map("messages")
+}
+
+// Who opened a photo, and when.
+model MessageView {
+  messageId String   @db.Uuid
+  userId    String   @db.Uuid
+  viewedAt  DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@map("message_views")
+}
+
+// How far each person has read a chat.
+model ChatRead {
+  chatId     String   @db.Uuid
+  userId     String   @db.Uuid
+  lastReadAt DateTime
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, userId])
+  @@index([userId])
+  @@map("chat_reads")
 }

@@ -23,8 +23,17 @@ const supported = Platform.OS !== 'web' && Device.isDevice && !!projectId && !is
   // Android push needs google-services.json (Firebase) in the build; app.config.ts says whether it is there.
   && (Platform.OS !== 'android' || Constants.expoConfig?.extra?.androidPush === true)
 
+/** The chat on the screen, if any. */
+export const openChat: { id: string | null } = { id: null }
+
 if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) })
+  Notifications.setNotificationHandler({
+    handleNotification: async (n) => {
+      // A message for the chat on the screen shows there; it needs no banner.
+      const here = !!openChat.id && (n.request.content.data as { chatId?: string } | undefined)?.chatId === openChat.id
+      return { shouldShowBanner: !here, shouldShowList: !here, shouldPlaySound: !here, shouldSetBadge: false }
+    },
+  })
 }
 
 export async function pushState(): Promise<PushState> {
@@ -77,6 +86,7 @@ export function openNotification(type: string | undefined, data: NotificationDat
     const id = data?.userId
     return id ? router.navigate({ pathname: '/people/[id]', params: { id } }) : router.navigate('/notifications')
   }
+  if (type === 'MESSAGE') return data?.chatId ? router.navigate({ pathname: '/chat/[id]', params: { id: data.chatId } }) : router.navigate('/inbox')
   if (type === 'BADGE_EARNED') return router.navigate('/streak')
   if (type === 'BUDDY_INVITE' || type === 'BUDDY_UPDATE' || type === 'BUDDY_REMINDER') return router.navigate('/buddies')
   if (type === 'CHALLENGE_INVITE' || type === 'CHALLENGE_UPDATE') return router.navigate('/challenges')
@@ -128,6 +138,9 @@ export function usePush(ready: boolean) {
       void queryClient.invalidateQueries({ queryKey: ['me-buddies'] })
       void queryClient.invalidateQueries({ queryKey: ['me-circle'] })
       void queryClient.invalidateQueries({ queryKey: ['me-challenges'] })
+      void queryClient.invalidateQueries({ queryKey: ['me-chats'] })
+      void queryClient.invalidateQueries({ queryKey: ['me-chats-unread'] })
+      void queryClient.invalidateQueries({ queryKey: ['me-chat'] })
     })
     return () => { registrar.reset(); tokens.remove(); taps.remove(); arrivals.remove() }
   }, [ready])

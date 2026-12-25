@@ -86,6 +86,8 @@ const D = {
   grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16', cam: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z',
   pin: 'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   share: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6',
+  img: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M15.5 9.5h.01',
+  send: 'M12 19V6M6 11.5L12 5.5l6 6',
 } as const
 export type IconName = keyof typeof D
 export function Ic({ n, s = 26, c = color.ink, w }: { n: IconName; s?: number; c?: string; w?: number }) {

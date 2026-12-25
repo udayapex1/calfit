@@ -94,6 +94,7 @@ afterAll(async () => {
       await prisma.checkIn.deleteMany({ where: { OR: [{ userId: { in: ids } }, { gymId: { in: gyms.map((g) => g.id) } }] } });
       await prisma.gym.deleteMany({ where: { createdById: { in: ids } } });
       await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } });
+      await prisma.chat.deleteMany({ where: { OR: [{ ownerId: { in: ids } }, { userAId: { in: ids } }, { userBId: { in: ids } }] } });
       await prisma.otpRequest.deleteMany({ where: { phone: { in: phones } } });
       await prisma.dataDeletionRequest.deleteMany({ where: { userId: { in: ids } } });
       await prisma.mediaUpload.deleteMany({ where: { userId: { in: ids } } });
@@ -201,7 +202,7 @@ const notices = (p: Person, type: string) => prisma.notification.count({ where: 
 const makeFriends = async (a: Person, b: Person) => { await follow(a, b); await follow(b, a); };
 const privately = (p: Person) => patch(p, '/users/me/profile', { privacy: 'PRIVATE' });
 
-async function upload(p: Person, purpose: 'POST' | 'AVATAR' | 'GYM' = 'POST'): Promise<Json> {
+async function upload(p: Person, purpose: 'POST' | 'AVATAR' | 'GYM' | 'CHAT' = 'POST'): Promise<Json> {
   const permit = await post(p, '/users/me/uploads', { purpose });
   expect(permit.status).toBe(201);
   const res = await fetch(permit.json.uploadUrl, { method: 'POST', body: new URLSearchParams({ ...permit.json.fields, file: 'photo' }) });
@@ -393,5 +394,64 @@ describe('comments', () => {
     await settle();
     expect([stored.has(photo.publicId), stored.has(face.publicId)]).toEqual([false, false]);
     expect(await prisma.mediaUpload.count({ where: { userId: a.id } })).toBe(0);
+  });
+});
+
+describe('chat photos', () => {
+  it('lets the other person open a one-time photo once, then it is gone for both', async () => {
+    const a = await adult('cpa');
+    const b = await adult('cpb');
+    await makeFriends(a, b);
+    const chatId = (await post(a, '/users/me/chats/direct', { userId: b.id })).json.chatId as string;
+
+    const photo = await upload(a, 'CHAT');
+    expect((await post(a, `/users/me/chats/${chatId}/messages`, { photo: { ...photo, publicId: 'x/not-mine' } })).status).toBe(409);
+    const sent = await post(a, `/users/me/chats/${chatId}/messages`, { photo });
+    expect(sent.status).toBe(201);
+    expect(sent.json.photo).toMatchObject({ viewOnce: true, gone: false, opened: false });
+    expect(sent.json.photo.url).toEqual(expect.any(String));
+    const id = sent.json.messageId as string;
+
+    // The other person sees that a photo is there, without its link.
+    const seen = (await get(b, `/users/me/chats/${chatId}/messages`)).json.items as Json[];
+    expect(seen.at(-1)!.photo).toMatchObject({ url: null, viewOnce: true, gone: false, opened: false });
+
+    // Two opens at once: only one gets the photo.
+    const opens = await Promise.all([post(b, `/users/me/chats/${chatId}/messages/${id}/view`), post(b, `/users/me/chats/${chatId}/messages/${id}/view`)]);
+    expect(opens.map((r) => r.status).sort((x, y) => x - y)).toEqual([200, 410]);
+    expect(opens.find((r) => r.status === 200)!.json.url).toEqual(expect.any(String));
+    expect(opens.find((r) => r.status === 410)!.json.code).toBe('PHOTO_GONE');
+
+    expect(((await get(b, `/users/me/chats/${chatId}/messages`)).json.items as Json[]).at(-1)!.photo).toMatchObject({ gone: true, opened: true });
+    expect(((await get(a, `/users/me/chats/${chatId}/messages`)).json.items as Json[]).at(-1)!.photo).toMatchObject({ gone: false, opened: true });
+
+    // Minutes later the file is deleted and the photo is gone for its sender too.
+    await prisma.message.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await prisma.mediaUpload.updateMany({ where: { publicId: photo.publicId }, data: { deleteAt: new Date(Date.now() - 1000) } });
+    await settle();
+    expect(stored.has(photo.publicId)).toBe(false);
+    expect(((await get(a, `/users/me/chats/${chatId}/messages`)).json.items as Json[]).at(-1)!.photo).toMatchObject({ url: null, gone: true });
+    expect((await post(a, `/users/me/chats/${chatId}/messages/${id}/view`)).status).toBe(410);
+  });
+
+  it('keeps a Homies photo open to everyone for 24 hours', async () => {
+    const a = await adult('cph');
+    const b = await adult('cpi');
+    await makeFriends(a, b);
+    expect((await post(a, '/users/me/circle/invites', { userId: b.id })).status).toBe(201);
+    const invite = await prisma.circleMember.findFirstOrThrow({ where: { ownerId: a.id, memberId: b.id } });
+    expect((await post(b, `/users/me/circle/invites/${invite.id}`, { accept: true })).status).toBe(200);
+    const chat = ((await get(a, '/users/me/chats')).json.items as Json[]).find((c) => c.kind === 'HOMIES')!;
+
+    const photo = await upload(a, 'CHAT');
+    const sent = await post(a, `/users/me/chats/${chat.chatId}/messages`, { photo });
+    expect(sent.json.photo).toMatchObject({ viewOnce: false });
+    const left = new Date(sent.json.photo.expiresAt).getTime() - Date.now();
+    expect(left).toBeGreaterThan(23 * 3600_000);
+    expect(((await get(b, `/users/me/chats/${chat.chatId}/messages`)).json.items as Json[]).at(-1)!.photo.url).toEqual(expect.any(String));
+    for (let i = 0; i < 2; i += 1) expect((await post(b, `/users/me/chats/${chat.chatId}/messages/${sent.json.messageId}/view`)).status).toBe(200);
+
+    const row = await prisma.mediaUpload.findUniqueOrThrow({ where: { publicId: photo.publicId } });
+    expect(Math.abs(row.deleteAt!.getTime() - new Date(sent.json.photo.expiresAt).getTime())).toBeLessThan(1000);
   });
 });

@@ -343,7 +343,7 @@ export interface Broadcast {
   sentAt: Instant
   createdBy: Author
 }
-export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string; buddyId?: string; inviteId?: string; challengeId?: string; kind?: string; ownerId?: string }
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string; buddyId?: string; inviteId?: string; challengeId?: string; kind?: string; ownerId?: string; chatId?: string }
 export interface AppNotification {
   id: string
   type: string
@@ -476,3 +476,40 @@ export interface Challenge {
   them: ChallengeScore | null
   result: 'WON' | 'LOST' | 'DRAW' | null
 }
+
+// Messages
+export interface ChatSummary {
+  chatId: string
+  kind: 'DIRECT' | 'HOMIES'
+  /** DIRECT: the other person. */
+  person: PersonName | null
+  /** HOMIES: whose circle it is. */
+  owner: PersonName | null
+  /** HOMIES: up to four faces. */
+  people: PersonName[]
+  size: number
+  last: { text: string; at: Instant; isMine: boolean } | null
+  unread: number
+}
+export interface ChatPhoto {
+  /** null for a one-time photo sent to me: open it with view. */
+  url: string | null
+  width: number
+  height: number
+  viewOnce: boolean
+  expiresAt: Instant | null
+  gone: boolean
+  /** Mine: someone opened it. Theirs: I opened it. */
+  opened: boolean
+}
+export interface ChatMessage {
+  messageId: string
+  kind: 'TEXT' | 'PHOTO' | 'SYSTEM'
+  sender: PersonName | null
+  isMine: boolean
+  body: string | null
+  photo: ChatPhoto | null
+  createdAt: Instant
+}
+export interface Chats { items: ChatSummary[]; unread: number }
+export interface ChatPage { items: ChatMessage[]; hasMore: boolean }
