@@ -33,7 +33,7 @@ function setup() {
   const posted = vi.fn(async () => undefined);
   const access = new GymAccessService(db.prisma as never);
   const streaks = new StreakService(db.prisma as never, new StreakConfigService(db.prisma as never));
-  const service = new CheckInsService(db.prisma as never, access, streaks, { checkIn: posted } as never, { onCheckIn: async () => undefined } as never);
+  const service = new CheckInsService(db.prisma as never, access, streaks, { checkIn: posted } as never, { onCheckIn: async () => undefined } as never, { onCheckIn: async () => undefined } as never);
 
   const token = (g: Row = gym, ms = Date.now()) => signQrToken(g.qrSecret, g.id, qrWindow(ms));
   const body = (over: Row = {}) => ({ token: token(), ...GYM_POINT, accuracyM: 10, ...over }) as never;

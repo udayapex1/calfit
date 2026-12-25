@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { beats } from '../workouts/lifts.js';
 import { EXERCISES } from '../workouts/workouts.constants.js';
 import { BuddiesService } from '../together/buddies.service.js';
+import { CirclesService } from '../together/circles.service.js';
 import { ChallengesService } from '../together/challenges.service.js';
 import { personSelect, toPerson } from './people.js';
 import type { PersonView } from './people.js';
@@ -32,6 +33,7 @@ export class PeopleService {
     private readonly notifications: NotificationsService,
     private readonly streaks: StreakService,
     private readonly buddies: BuddiesService,
+    private readonly circles: CirclesService,
     private readonly challenges: ChallengesService,
   ) {}
 
@@ -259,7 +261,7 @@ export class PeopleService {
         where: { OR: [{ followerId: me, followingId: userId }, { followerId: userId, followingId: me }] },
       }),
     ]);
-    await Promise.all([this.buddies.endBetween(me, userId), this.challenges.endBetween(me, userId)]);
+    await Promise.all([this.buddies.endBetween(me, userId), this.circles.endBetween(me, userId), this.challenges.endBetween(me, userId)]);
   }
 
   async unblock(me: string, userId: string): Promise<void> {

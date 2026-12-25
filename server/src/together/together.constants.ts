@@ -14,3 +14,7 @@ export const MAX_OPEN_CHALLENGES = 5; // waiting for an answer or running, per p
 export const CHALLENGE_ANSWER_DAYS = 3; // an unanswered challenge lapses after this
 export const CHALLENGE_JOB_CRON = '0 5 * * * *'; // every hour
 export const RECENT_CHALLENGE_DAYS = 30; // ended challenges still listed
+
+export const MAX_CIRCLE_INVITES_PER_DAY = 30; // invites into my circle
+export const MAX_CIRCLES_SHOWN = 20; // circles of others I am in, listed with mine
+export const CIRCLE_LOOKBACK_DAYS = 400; // holidays looked up for a homie streak, at most

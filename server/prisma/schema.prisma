@@ -188,6 +188,9 @@ enum NotificationType {
   BUDDY_REMINDER // the streak together ends tonight
   CHALLENGE_INVITE // a friend challenged you
   CHALLENGE_UPDATE // a challenge was accepted, declined or ended
+  CIRCLE_INVITE // someone asked you into their circle of homies
+  CIRCLE_UPDATE // a homie joined, or the whole circle checked in
+  CIRCLE_POKE // a homie is waiting for your check-in
 }
 
 enum BuddyStatus {
@@ -335,6 +338,9 @@ model User {
   buddyInvitesGot      BuddyInvite[]         @relation("BuddyInviteTo")
   challengesMade       Challenge[]           @relation("ChallengeCreator")
   challengesGot        Challenge[]           @relation("ChallengeOpponent")
+  circleOwned          CircleMember[]        @relation("CircleOwner")
+  circlesJoined        CircleMember[]        @relation("CircleMember")
+  homieStreak          HomieStreak?
 
   @@index([status])
   @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_username_trgm")
@@ -1425,4 +1431,48 @@ model Challenge {
   @@index([opponentId, status])
   @@index([status, endDate])
   @@map("challenges")
+}
+
+// A circle of homies. Each person owns one: the people who accepted their invite (directional; being in Aman's
+// circle does not put Aman in yours). A declined, removed or departed row is deleted. No size limit.
+model CircleMember {
+  id        String       @id @default(uuid()) @db.Uuid // the invite id while PENDING
+  ownerId   String       @db.Uuid
+  memberId  String       @db.Uuid
+  status    InviteStatus @default(PENDING) // PENDING or ACCEPTED
+  createdAt DateTime     @default(now())
+  joinedAt  DateTime?
+
+  owner  User @relation("CircleOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  member User @relation("CircleMember", fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, memberId])
+  @@index([memberId, status])
+  @@map("circle_members")
+}
+
+// The homie streak of one circle: +1 on each day the owner and every homie checked in. One miss resets it to 0;
+// days a homie's gyms were all closed are safe.
+model HomieStreak {
+  ownerId  String    @id @db.Uuid
+  current  Int       @default(0)
+  longest  Int       @default(0)
+  lastDate DateTime? @db.Date // the last day the whole circle checked in
+  holdDate DateTime? @db.Date // a day kept without +1: a homie who had not checked in was removed or left
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("homie_streaks")
+}
+
+// One poke a day from one homie to another. Plain ids: nothing to keep when a person goes.
+model CirclePoke {
+  fromId    String   @db.Uuid
+  toId      String   @db.Uuid
+  day       DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@id([fromId, toId, day])
+  @@index([toId, day])
+  @@map("circle_pokes")
 }

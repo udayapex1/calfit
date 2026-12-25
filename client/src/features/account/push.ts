@@ -80,6 +80,14 @@ export function openNotification(type: string | undefined, data: NotificationDat
   if (type === 'BADGE_EARNED') return router.navigate('/streak')
   if (type === 'BUDDY_INVITE' || type === 'BUDDY_UPDATE' || type === 'BUDDY_REMINDER') return router.navigate('/buddies')
   if (type === 'CHALLENGE_INVITE' || type === 'CHALLENGE_UPDATE') return router.navigate('/challenges')
+  if (type === 'CIRCLE_INVITE') return router.navigate('/homies')
+  if (type === 'CIRCLE_UPDATE' || type === 'CIRCLE_POKE') {
+    // The circle is a member tab: open it in a gym where this person is a member, if there is one.
+    const member = me?.gyms.find((g) => g.role === 'MEMBER' && g.status === 'ACTIVE')
+    if (!member) return router.navigate('/homies')
+    useWorkspace.getState().select({ gymId: member.gymId, role: 'MEMBER' })
+    return router.navigate('/member/circle')
+  }
   if (type === 'TEST') return
   const roles = me?.gyms.filter((g) => g.gymId === data?.gymId && g.status === 'ACTIVE') ?? []
   // Plans and fees belong to the member role, also for someone who owns or trains at the same gym.
@@ -118,6 +126,7 @@ export function usePush(ready: boolean) {
       void queryClient.invalidateQueries({ queryKey: ['me'] })
       void queryClient.invalidateQueries({ queryKey: ['people', 'requests'] })
       void queryClient.invalidateQueries({ queryKey: ['me-buddies'] })
+      void queryClient.invalidateQueries({ queryKey: ['me-circle'] })
       void queryClient.invalidateQueries({ queryKey: ['me-challenges'] })
     })
     return () => { registrar.reset(); tokens.remove(); taps.remove(); arrivals.remove() }

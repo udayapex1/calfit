@@ -23,6 +23,7 @@ export function showStreak(streak: Streak) {
   void queryClient.invalidateQueries({ queryKey: historyKey })
   void queryClient.invalidateQueries({ queryKey: ['feed'] }) // the check-in or a badge may have been shared
   void queryClient.invalidateQueries({ queryKey: ['me-buddies'] }) // streaks together and challenges count it too
+  void queryClient.invalidateQueries({ queryKey: ['me-circle'] }) // and the circles
   void queryClient.invalidateQueries({ queryKey: ['me-challenges'] })
 }
 

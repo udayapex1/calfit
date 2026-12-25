@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Award, Bell, ClipboardList, Dumbbell, Flame, Heart, IndianRupee, Megaphone, MessageCircle, PartyPopper, Settings, Swords, UserPlus, type LucideIcon } from 'lucide-react-native'
+import { Award, Bell, ClipboardList, Dumbbell, Flame, Hand, Heart, IndianRupee, Megaphone, MessageCircle, PartyPopper, Settings, Swords, UserPlus, Users, type LucideIcon } from 'lucide-react-native'
 import { View } from 'react-native'
 
 import { useMarkRead, useNotifications } from '@/api/notices'
@@ -11,7 +11,7 @@ import { openNotification } from '@/features/account/push'
 import { ago } from '@/lib/dates'
 import { color } from '@/theme'
 
-const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame, LIFT_REVIEWED: Dumbbell, FOLLOW: UserPlus, FOLLOW_REQUEST: UserPlus, LIKE: Heart, COMMENT: MessageCircle, FRIEND_POST: Dumbbell, JOIN_REQUEST: UserPlus, PAYMENT_RECEIVED: IndianRupee, BADGE_EARNED: Award, CHEER: PartyPopper, BUDDY_INVITE: Flame, BUDDY_UPDATE: Flame, BUDDY_REMINDER: Flame, CHALLENGE_INVITE: Swords, CHALLENGE_UPDATE: Swords }
+const ICON: Record<string, LucideIcon> = { BROADCAST: Megaphone, NEW_PLAN: ClipboardList, JOIN_APPROVED: PartyPopper, FEE_REMINDER: IndianRupee, STREAK_REMINDER: Flame, LIFT_REVIEWED: Dumbbell, FOLLOW: UserPlus, FOLLOW_REQUEST: UserPlus, LIKE: Heart, COMMENT: MessageCircle, FRIEND_POST: Dumbbell, JOIN_REQUEST: UserPlus, PAYMENT_RECEIVED: IndianRupee, BADGE_EARNED: Award, CHEER: PartyPopper, BUDDY_INVITE: Flame, BUDDY_UPDATE: Flame, BUDDY_REMINDER: Flame, CHALLENGE_INVITE: Swords, CHALLENGE_UPDATE: Swords, CIRCLE_INVITE: Users, CIRCLE_UPDATE: Users, CIRCLE_POKE: Hand }
 
 export default function Notifications() {
   const list = useNotifications()

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { useMe } from '@/api/auth'
 import { useMyCheckIns, useStreak } from '@/api/check-ins'
+import { useCircles } from '@/api/circle'
 import { useMyFees } from '@/api/fees'
 import { useBroadcasts, useNotifications } from '@/api/notices'
 import { queryClient } from '@/api/query'
@@ -22,7 +23,7 @@ import { streakLine } from '@/lib/streak'
 import { useAccess, useCurrent, useGymId } from '@/state/current'
 import { color } from '@/theme'
 
-const KEYS = ['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications', 'me-buddies', 'me-challenges', 'people']
+const KEYS = ['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications', 'me-buddies', 'me-circle', 'me-challenges', 'people']
 
 export default function MemberHome() {
   const gymId = useGymId()
@@ -114,10 +115,14 @@ function Hero() {
   const streak = useStreak()
   const access = useAccess()
   const week = useWeek()
+  const circle = useCircles().data?.circle
   const s0: Streak | undefined = streak.data
   if (!s0) return <View style={[s.hero, { height: 190 }]} />
   const inn = s0.checkedInToday
-  const line = inn ? 'Done for today' : streakLine(s0)
+  const here = (circle?.people ?? []).filter((p) => !p.isMe && p.inToday).map((p) => (p.person.name ?? 'A homie').split(' ')[0])
+  const line = inn
+    ? (circle?.complete ? 'Your circle is complete' : 'Done for today')
+    : here.length > 1 ? `${here.length} homies are in. ${streakLine(s0)}` : here.length ? `${here[0]} is in. ${streakLine(s0)}` : streakLine(s0)
   const blocked = access.state === 'SUSPENDED'
   return (
     <View style={s.hero}>

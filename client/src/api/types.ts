@@ -343,7 +343,7 @@ export interface Broadcast {
   sentAt: Instant
   createdBy: Author
 }
-export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string; buddyId?: string; inviteId?: string; challengeId?: string; kind?: string }
+export interface NotificationData { gymId?: string; broadcastId?: string; memberId?: string; feeId?: string; liftId?: string; exercise?: string; userId?: string; postId?: string; commentId?: string; buddyId?: string; inviteId?: string; challengeId?: string; kind?: string; ownerId?: string }
 export interface AppNotification {
   id: string
   type: string
@@ -439,6 +439,21 @@ export interface Buddy {
   partnerToday: boolean
   since: Instant
 }
+// Homie circles
+
+export interface CirclePerson { person: PersonName; isMe: boolean; isOwner: boolean; inToday: boolean; checkedInAt: Instant | null; pokedByMe: boolean }
+export interface Circle {
+  owner: PersonName
+  streak: { current: number; longest: number; status: 'NONE' | 'DONE_TODAY' | 'ALIVE' | 'BROKEN' }
+  /** The ring: today's check-ins first, in the order they came, then the rest. */
+  people: CirclePerson[]
+  done: number
+  total: number
+  complete: boolean
+}
+export interface CircleInvite { inviteId: string; person: PersonName; sentAt: Instant }
+export interface Circles { circle: Circle; invited: CircleInvite[]; incoming: CircleInvite[]; memberOf: Circle[] }
+
 export interface BuddyInvite { inviteId: string; person: PersonName; expiresAt: Instant }
 export interface BuddyCode { code: string; expiresAt: Instant }
 export interface Buddies { items: Buddy[]; incoming: BuddyInvite[]; outgoing: BuddyInvite[]; code: BuddyCode | null }

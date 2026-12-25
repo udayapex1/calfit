@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 
 import { useStreak } from '@/api/check-ins'
-import { useBuddies } from '@/api/together'
+import { useCircles } from '@/api/circle'
 import { color, DOCK_HEIGHT } from '@/theme'
 
 import { ease, Mark, spring, T, useAV } from './kit'
@@ -58,13 +58,12 @@ function Item({ n, t, on, press, dot }: { n: Exclude<TabName, 'circle'>; t: stri
 
 const Arc = Animated.createAnimatedComponent(Circle), LEN = 2 * Math.PI * 28
 
-/** Today's part of your circle: you and your streak-together friends. */
+/** Today's part of your circle: you and your homies. */
 function useCircleToday() {
   const streak = useStreak().data
-  const buddies = useBuddies().data?.items ?? []
+  const circle = useCircles().data?.circle
   const inn = !!streak?.checkedInToday
-  const done = buddies.filter((b) => b.partnerToday).length
-  return { inn, part: (Number(inn) + done) / (1 + buddies.length) }
+  return { inn, part: circle && circle.total > 1 ? circle.done / circle.total : Number(inn) }
 }
 
 /** Tap: your circle. Hold: the check-in scanner, or a new post once you are in. */

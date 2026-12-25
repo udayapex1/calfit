@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { BadgeCheck, Ban, Dumbbell, Ellipsis, Flag, Flame, Lock, PartyPopper, Swords, UserMinus } from 'lucide-react-native'
+import { BadgeCheck, Ban, Dumbbell, Ellipsis, Flag, Flame, Lock, PartyPopper, Swords, UserMinus, Users } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
+import { useMe } from '@/api/auth'
+import { useCircles, useInviteHomie } from '@/api/circle'
 import { useBlock, useCheer, usePerson, usePersonPosts, useRemoveFollower } from '@/api/social'
 import { useBuddies, useInviteBuddy } from '@/api/together'
 import type { PersonProfile } from '@/api/types'
@@ -65,6 +67,7 @@ function Top({ p }: { p: PersonProfile }) {
       {!relation.isMe && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <FollowButton person={p} />
+          <CircleButton p={p} />
           {relation.friends && <Button variant="light" icon={PartyPopper} label={p.canCheer ? 'Cheer' : 'Cheered today'} disabled={!p.canCheer} onPress={() => setCheering(true)} />}
         </View>
       )}
@@ -93,6 +96,19 @@ function Top({ p }: { p: PersonProfile }) {
       <View style={{ gap: 8 }}>{CHEERS.map((c) => <Button key={c.kind} variant="light" label={c.label} busy={cheer.isPending && cheer.variables.kind === c.kind} disabled={cheer.isPending} onPress={() => cheer.mutate({ userId: p.userId, kind: c.kind })} />)}</View>
     </Sheet>
   </>
+}
+
+/** Into my circle of homies: they get an invite and must say yes. */
+function CircleButton({ p }: { p: PersonProfile }) {
+  const { data: me } = useMe()
+  const circles = useCircles(me?.ageGroup === 'ADULT')
+  const invite = useInviteHomie(() => toast(`${firstName(p.name)} will get your invite on their phone`))
+  if (me?.ageGroup !== 'ADULT' || !circles.data) return null
+  const homie = circles.data.circle.people.some((x) => x.person.userId === p.userId)
+  const sent = circles.data.invited.some((i) => i.person.userId === p.userId)
+  const asked = circles.data.incoming.some((i) => i.person.userId === p.userId)
+  if (homie) return <Button variant="light" icon={Users} label="In your circle" onPress={() => router.push('/homies')} />
+  return <Button variant="light" icon={Users} label={asked ? 'Answer circle invite' : sent ? 'Circle invite sent' : 'Add to circle'} disabled={sent} busy={invite.isPending} onPress={() => (asked ? router.push('/homies') : invite.mutate(p.userId))} />
 }
 
 /** Streak together and a challenge, between friends. */

@@ -14,3 +14,6 @@ export const friendsOnly = (): ForbiddenException =>
     code: 'FRIENDS_ONLY',
     message: 'You can invite friends: people you follow who follow you back. Or share your code in person.',
   });
+
+export const notInCircle = (): NotFoundException =>
+  new NotFoundException({ code: 'NOT_IN_CIRCLE', message: 'This person is not in your circle.' });

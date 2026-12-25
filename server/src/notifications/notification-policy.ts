@@ -20,6 +20,9 @@ const CATEGORY: Partial<Record<NotificationType, Category>> = {
   BUDDY_REMINDER: 'reminders',
   CHALLENGE_INVITE: 'friends',
   CHALLENGE_UPDATE: 'friends',
+  CIRCLE_INVITE: 'friends',
+  CIRCLE_UPDATE: 'friends',
+  CIRCLE_POKE: 'reminders',
 };
 export const categoryOf = (type: NotificationType): Category => CATEGORY[type] ?? 'gym';
 

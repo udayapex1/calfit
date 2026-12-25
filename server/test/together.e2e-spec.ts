@@ -271,6 +271,7 @@ describe('streaks together', () => {
 
     const gym = await createGym(owner.token);
     const [ma, mb] = [await activate(owner, gym, a), await activate(owner, gym, b)];
+    await outbox.flush(); // the approval pushes go out before the list is cleared
     pushes.length = 0;
     await present(owner, gym, ma);
     expect(await pushed(b)).toEqual(['User checked in. Your turn!']);
