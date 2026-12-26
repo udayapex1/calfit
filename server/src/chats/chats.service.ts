@@ -7,7 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { PrismaService } from '../prisma/prisma.service.js';
 import { adultsOnly, personNotFound } from '../social/social-errors.js';
 import { adultBornBy, friendOf, reachable } from '../social/visibility.js';
-import { cannotMessage, chatNotFound, messageNotFound, photoGone } from './chats-errors.js';
+import { cannotMessage, chatNotFound, messageNotFound, photoGone, videoHomiesOnly } from './chats-errors.js';
 import { MAX_MESSAGES_PER_HOUR, OPENED_PHOTO_KEEP_MS, PAGE_SIZE, PHOTO_LIFE_MS, PREVIEW_LENGTH } from './chats.constants.js';
 import type { PageQuery, SendDto } from './chats.schemas.js';
 
@@ -17,9 +17,9 @@ const lite = (u: PersonRow) => ({ userId: u.id, name: u.name, username: u.userna
 const pairOf = (a: string, b: string) => (a < b ? { userAId: a, userBId: b } : { userAId: b, userBId: a });
 const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || 'Someone';
 
-type ChatRow = { id: string; kind: 'DIRECT' | 'HOMIES'; userAId: string | null; userBId: string | null; ownerId: string | null; lastMessageAt: Date | null; createdAt: Date };
+type ChatRow = { id: string; kind: 'DIRECT' | 'HOMIES' | 'GYM'; userAId: string | null; userBId: string | null; ownerId: string | null; lastMessageAt: Date | null; createdAt: Date };
 type MessageRow = {
-  id: string; chatId: string; senderId: string | null; kind: 'TEXT' | 'PHOTO' | 'SYSTEM'; body: string | null; photoUrl: string | null;
+  id: string; chatId: string; senderId: string | null; kind: 'TEXT' | 'PHOTO' | 'VIDEO' | 'SYSTEM'; body: string | null; photoUrl: string | null;
   photoWidth: number | null; photoHeight: number | null; viewOnce: boolean; expiresAt: Date | null; createdAt: Date;
   views: { userId: string }[];
 };
@@ -111,22 +111,24 @@ export class ChatsService {
     if (other && !(await this.canMessage(me, other))) throw cannotMessage();
     const recent = await this.prisma.message.count({ where: { senderId: me, createdAt: { gte: new Date(Date.now() - 3_600_000) } } });
     if (recent >= MAX_MESSAGES_PER_HOUR) throw tooMany('TOO_MANY_MESSAGES', 'You sent many messages this hour. Take a short break.');
+    if (dto.video && chat.kind !== 'HOMIES') throw videoHomiesOnly();
     const now = new Date();
     const row = await this.prisma.$transaction(async (tx) => {
       let photo: { url: string; publicId: string } | null = null;
       const expiresAt = new Date(now.getTime() + PHOTO_LIFE_MS);
-      if (dto.photo) {
-        photo = await this.media.claim(tx, me, 'CHAT', dto.photo);
+      const media = dto.photo ?? dto.video;
+      if (media) {
+        photo = await this.media.claim(tx, me, dto.video ? 'CHAT_VIDEO' : 'CHAT', media);
         await this.media.expireAt(tx, photo.publicId, expiresAt);
       }
       const created = await tx.message.create({
         data: {
           chatId: chat.id,
           senderId: me,
-          kind: photo ? 'PHOTO' : 'TEXT',
+          kind: dto.video ? 'VIDEO' : photo ? 'PHOTO' : 'TEXT',
           body: dto.text ?? null,
-          ...(photo && dto.photo
-            ? { photoUrl: photo.url, photoPublicId: photo.publicId, photoWidth: dto.photo.width, photoHeight: dto.photo.height, viewOnce: chat.kind === 'DIRECT', expiresAt }
+          ...(photo && media
+            ? { photoUrl: photo.url, photoPublicId: photo.publicId, photoWidth: media.width, photoHeight: media.height, viewOnce: chat.kind === 'DIRECT', expiresAt }
             : {}),
           createdAt: now,
         },
@@ -138,7 +140,7 @@ export class ChatsService {
     });
     const members = (await this.membersOf(chat)).filter((id) => id !== me);
     const avatar = await this.prisma.user.findUnique({ where: { id: me }, select: { avatarUrl: true } });
-    const text = row.kind === 'PHOTO' ? (row.viewOnce ? 'Sent you a photo' : 'Sent a photo') : (row.body ?? '');
+    const text = row.kind === 'VIDEO' ? 'Sent a video' : row.kind === 'PHOTO' ? (row.viewOnce ? 'Sent you a photo' : 'Sent a photo') : (row.body ?? '');
     const owner = chat.ownerId ? await this.prisma.user.findUnique({ where: { id: chat.ownerId }, select: { name: true } }) : null;
     this.notifications.push(members.map((userId) => ({
       userId,
@@ -146,7 +148,7 @@ export class ChatsService {
       title: chat.kind === 'HOMIES' ? (chat.ownerId === userId ? 'Homies' : `${firstName(owner?.name ?? null)}'s circle`) : (name ?? 'A friend'),
       body: (chat.kind === 'HOMIES' ? `${firstName(name)}: ${text}` : text).slice(0, PREVIEW_LENGTH),
       image: avatar?.avatarUrl,
-      data: { chatId: chat.id, kind: 'message' },
+      data: { chatId: chat.id, kind: 'message', userId: me },
       tag: `chat-${chat.id}`,
     })));
     return this.message(me, row, await this.people([me]));
@@ -155,7 +157,7 @@ export class ChatsService {
   // Opens a photo. A one-time photo answers once; after that it is gone for the person who opened it.
   async view(me: string, chatId: string, messageId: string) {
     const chat = await this.open(me, chatId);
-    const row = isUuid(messageId) ? await this.prisma.message.findFirst({ where: { id: messageId, chatId: chat.id, kind: 'PHOTO' }, include: { views: { select: { userId: true } } } }) : null;
+    const row = isUuid(messageId) ? await this.prisma.message.findFirst({ where: { id: messageId, chatId: chat.id, kind: { in: ['PHOTO', 'VIDEO'] } }, include: { views: { select: { userId: true } } } }) : null;
     if (!row) throw messageNotFound();
     if (!row.photoUrl || (row.expiresAt && row.expiresAt <= new Date())) throw photoGone();
     if (row.senderId === me) return { url: row.photoUrl };
@@ -241,6 +243,7 @@ export class ChatsService {
 
   private async membersOf(chat: ChatRow): Promise<string[]> {
     if (chat.kind === 'DIRECT') return [chat.userAId!, chat.userBId!];
+    if (chat.kind === 'GYM') return []; // a gym's chat goes through the community routes
     const rows = await this.prisma.circleMember.findMany({ where: { ownerId: chat.ownerId!, status: 'ACCEPTED', member: { status: 'ACTIVE' } }, orderBy: { joinedAt: 'asc' }, select: { memberId: true } });
     return rows.length ? [chat.ownerId!, ...rows.map((r) => r.memberId)] : [];
   }
@@ -293,6 +296,7 @@ export class ChatsService {
   private preview(me: string, m: MessageRow, sender?: PersonRow): string {
     const who = m.senderId === me ? 'You: ' : '';
     if (m.kind === 'SYSTEM') return m.body ?? '';
+    if (m.kind === 'VIDEO') return m.senderId === me ? 'Video sent' : `New video${sender ? ` from ${firstName(sender.name)}` : ''}`;
     if (m.kind === 'PHOTO') {
       if (m.senderId === me) return m.viewOnce && m.views.length ? 'Photo opened' : 'Photo sent';
       return m.viewOnce && m.views.some((v) => v.userId === me) ? 'Photo' : `New photo${sender ? ` from ${firstName(sender.name)}` : ''}`;
@@ -304,7 +308,7 @@ export class ChatsService {
     const mine = m.senderId === me;
     const sender = m.senderId ? senders.get(m.senderId) : undefined;
     let photo = null;
-    if (m.kind === 'PHOTO') {
+    if (m.kind === 'PHOTO' || m.kind === 'VIDEO') {
       const expired = !m.photoUrl || (m.expiresAt !== null && m.expiresAt <= new Date());
       const openedByMe = m.views.some((v) => v.userId === me);
       const openedByOthers = m.views.some((v) => v.userId !== me);

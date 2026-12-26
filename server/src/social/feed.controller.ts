@@ -7,7 +7,7 @@ import { PHOTO_BODY } from '../media/media.controller.js';
 import { FeedService } from './feed.service.js';
 import { REPORT_BODY } from './people.controller.js';
 import { PeopleService } from './people.service.js';
-import { commentSchema, pageSchema, postSchema, reportSchema } from './social.schemas.js';
+import { commentSchema, hypeSchema, pageSchema, postSchema, reportSchema } from './social.schemas.js';
 import type { CommentDto, PostDto, ReportDto } from './social.schemas.js';
 import { WritingService } from './writing.service.js';
 
@@ -58,16 +58,17 @@ export class FeedController {
   }
 
   @Put('posts/:postId/like')
-  @ApiOperation({ summary: 'Like a post' })
-  @ApiResponse({ status: 200, description: '{ postId, likedByMe, likesCount }' })
+  @ApiOperation({ summary: 'Hype a post', description: 'level: 1 to 3 (holding the button). Without a body: 1. Again with another level changes it.' })
+  @ApiBody({ required: false, schema: { type: 'object', properties: { level: { type: 'integer', minimum: 1, maximum: 3 } } } })
+  @ApiResponse({ status: 200, description: '{ postId, likedByMe, likesCount, myHype }' })
   @ApiResponse({ status: 404, description: 'POST_NOT_FOUND' })
-  like(@Param('postId') postId: string, @CurrentUser() user: AuthUser) {
-    return this.posts.like(user.id, postId, true);
+  like(@Param('postId') postId: string, @CurrentUser() user: AuthUser, @Body() body: unknown) {
+    return this.posts.like(user.id, postId, true, parseWith(hypeSchema, body ?? {}).level ?? 1);
   }
 
   @Delete('posts/:postId/like')
   @ApiOperation({ summary: 'Take a like back' })
-  @ApiResponse({ status: 200, description: '{ postId, likedByMe, likesCount }' })
+  @ApiResponse({ status: 200, description: '{ postId, likedByMe, likesCount, myHype }' })
   @ApiResponse({ status: 404, description: 'POST_NOT_FOUND' })
   unlike(@Param('postId') postId: string, @CurrentUser() user: AuthUser) {
     return this.posts.like(user.id, postId, false);

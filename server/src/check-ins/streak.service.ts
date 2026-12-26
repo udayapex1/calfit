@@ -233,6 +233,28 @@ export class StreakService {
     return result.state;
   }
 
+  // Current streaks as they stand today, for boards. The stored number is only rewritten on a check-in, so a streak
+  // whose last check-in is before yesterday is worked out again with rest days, holidays and pauses.
+  async liveCurrent(userIds: readonly string[]): Promise<Map<string, number>> {
+    const today = istDateString();
+    const yesterday = addDays(today, -1);
+    const rows = await this.prisma.streak.findMany({ where: { userId: { in: [...userIds] }, currentStreak: { gt: 0 } }, select: { userId: true, currentStreak: true, lastCheckInDate: true } });
+    const out = new Map<string, number>();
+    const config = await this.config.restDay();
+    for (const row of rows) {
+      const last = dateOrNull(row.lastCheckInDate);
+      if (last && last >= yesterday) {
+        out.set(row.userId, row.currentStreak);
+        continue;
+      }
+      const state = await this.loadState(this.prisma, row.userId);
+      const excused = state.lastCheckIn ? await this.excusedBetween(this.prisma, row.userId, state.lastCheckIn, today) : () => false;
+      const current = viewStreak(state, today, excused, config).current;
+      if (current > 0) out.set(row.userId, current);
+    }
+    return out;
+  }
+
   // The person's streak as it stands today. Reads only.
   async myStreak(userId: string): Promise<MyStreak> {
     const today = istDateString();

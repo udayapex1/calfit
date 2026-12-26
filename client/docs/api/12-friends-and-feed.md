@@ -82,7 +82,8 @@ Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer item
       "gymName": null,
       "likesCount": 0,
       "commentsCount": 0,
-      "likedByMe": false
+      "likedByMe": false,
+      "myHype": 0
     }
   ],
   "nextCursor": null
@@ -326,7 +327,8 @@ The posts that I may see, newest first. Query: `limit`, `cursor`.
       "gymName": null,
       "likesCount": 0,
       "commentsCount": 0,
-      "likedByMe": false
+      "likedByMe": false,
+      "myHype": 0
     }
   ],
   "nextCursor": null
@@ -542,13 +544,16 @@ Does not bring the following back.
 
 Repeating it changes nothing. The author is told in the app, without a push.
 
+Optional body `{ "level": 1 | 2 | 3 }`: how hard the hype is (holding the button longer). Sending a new level on a post already liked changes it.
+
 **Success response** `200 OK`
 
 ```json
 {
   "postId": "cd3516fc-357b-45da-a162-da58df306cda",
   "likedByMe": true,
-  "likesCount": 1
+  "likesCount": 1,
+  "myHype": 1
 }
 ```
 
@@ -560,7 +565,8 @@ Repeating it changes nothing. The author is told in the app, without a push.
 {
   "postId": "cd3516fc-357b-45da-a162-da58df306cda",
   "likedByMe": false,
-  "likesCount": 0
+  "likesCount": 0,
+  "myHype": 0
 }
 ```
 
@@ -665,7 +671,8 @@ Same body as for a person.
   "gymName": null,
   "likesCount": 0,
   "commentsCount": 0,
-  "likedByMe": false
+  "likedByMe": false,
+  "myHype": 0
 }
 ```
 
@@ -698,7 +705,8 @@ The same shape as in the feed. Errors: `POST_NOT_FOUND` (404).
   "gymName": null,
   "likesCount": 0,
   "commentsCount": 0,
-  "likedByMe": false
+  "likedByMe": false,
+  "myHype": 0
 }
 ```
 

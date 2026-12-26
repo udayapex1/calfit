@@ -60,3 +60,6 @@ export type PostDto = z.infer<typeof postSchema>;
 
 export const commentSchema = z.strictObject({ body: written('A comment', MAX_COMMENT).pipe(z.string().min(1, 'Write something first')) });
 export type CommentDto = z.infer<typeof commentSchema>;
+
+// Hype: how hard, from 1 to 3.
+export const hypeSchema = z.strictObject({ level: z.number().int().min(1).max(3).optional() });

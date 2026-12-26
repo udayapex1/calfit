@@ -101,6 +101,10 @@ export class AccountDeletionService {
         await tx.message.deleteMany({ where: { senderId: userId } });
         await tx.chat.deleteMany({ where: { OR: [{ ownerId: userId }, { userAId: userId }, { userBId: userId }] } });
         await tx.messageView.deleteMany(own);
+        await tx.storyView.deleteMany(own);
+        await tx.story.deleteMany(own); // their files go with the uploads below
+        await tx.groupChallengeMember.deleteMany(own);
+        await tx.groupChallenge.deleteMany({ where: { creatorId: userId } });
         await tx.chatRead.deleteMany(own);
         await tx.mute.deleteMany({ where: { OR: [{ muterId: userId }, { mutedId: userId }] } });
         await tx.comment.deleteMany({ where: { authorId: userId } });

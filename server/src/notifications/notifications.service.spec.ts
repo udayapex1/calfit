@@ -113,7 +113,7 @@ describe('NotificationsService', () => {
     expect(createMany.mock.calls[0]![0].data[0]).toMatchObject({ body });
   });
 
-  it('asks for a pop-up, through a channel only where the phone has it, and quietly about friends at night', async () => {
+  it('asks for a pop-up, through a channel only where the phone has it, and quietly at night while quiet hours are on', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const batches = stubExpo(ok);
@@ -130,7 +130,7 @@ describe('NotificationsService', () => {
       await service.flush();
       expect(batches.map((b) => b.map((m) => [m.channelId, m.priority, m.sound]))).toEqual([
         [['friends', 'high', 'default'], [undefined, 'high', 'default']],
-        [['quiet', 'normal', undefined], [undefined, 'normal', undefined], ['gym', 'high', 'default'], [undefined, 'high', 'default']],
+        [['quiet', 'normal', undefined], [undefined, 'normal', undefined], ['quiet', 'normal', undefined], [undefined, 'normal', undefined]],
         [['friends', 'high', 'default'], [undefined, 'high', 'default']],
       ]);
       expect(batches[0]![0]).toMatchObject({ tag: 'like-1', richContent: { image: 'https://x/y.jpg' } });

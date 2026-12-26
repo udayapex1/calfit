@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
@@ -10,11 +9,12 @@ import { hasCode } from '@/api/errors'
 import type { ChatPage } from '@/api/types'
 import { Ib, T } from '@/components/kit'
 import { goBack } from '@/components/Screen'
+import { Full } from '@/features/camera/Full'
 import { timeLeft } from '@/features/inbox/parts'
 import { firstName } from '@/lib/format'
 import { color } from '@/theme'
 
-/** A photo from a chat, full screen. A one-time photo is opened here once; after that it is gone. */
+/** A photo or video from a chat, full screen. A one-time photo is opened here once; after that it is gone. */
 export default function Snap() {
   const { chatId, messageId } = useLocalSearchParams<{ chatId: string; messageId: string }>()
   const { top, bottom } = useSafeAreaInsets()
@@ -46,7 +46,7 @@ export default function Snap() {
       </View>
       <View style={s.fill}>
         {url
-          ? <Image source={url} contentFit="contain" style={s.fill} accessibilityLabel={`Photo from ${who}`} />
+          ? <Full uri={url} video={m?.kind === 'VIDEO'} label={`Photo from ${who}`} />
           : problem
             ? <View style={s.center}><T c={color.onInk} center>{problem}</T></View>
             : <View style={s.center}><ActivityIndicator color={color.onInk} /></View>}

@@ -107,7 +107,7 @@ export default function Chat() {
                 )
               })}
             </ScrollView>}
-      {!gone && chat && <Bar chatId={id} placeholder={chat.kind === 'HOMIES' ? 'Message homies' : `Message ${firstName(chat.person?.name ?? null)}`} onSent={() => { atEnd.current = true }} bottom={bottom} />}
+      {!gone && chat && <Bar chatId={id} homies={chat.kind === 'HOMIES'} placeholder={chat.kind === 'HOMIES' ? 'Message homies' : `Message ${firstName(chat.person?.name ?? null)}`} onSent={() => { atEnd.current = true }} bottom={bottom} />}
       {!chat && !gone && <View style={{ height: bottom }} />}
       {/* The header of the chat may change when someone joins or leaves. */}
       {focused && <Refresher chatId={id} newest={newest} />}
@@ -181,7 +181,15 @@ function Bubble({ m, chatId }: { m: ChatMessage; chatId: string }) {
   if (m.kind === 'TEXT') return <View style={[box, { backgroundColor: mine ? color.lav : color.soft }]}><T>{m.body}</T></View>
   const p = m.photo!
   const open = () => router.push({ pathname: '/snap', params: { chatId, messageId: m.messageId } })
-  if (p.gone) return <View style={[box, s.outline]}><T c={color.mute}>{p.viewOnce && !mine ? 'Opened' : 'Photo gone'}</T></View>
+  if (p.gone) return <View style={[box, s.outline]}><T c={color.mute}>{p.viewOnce && !mine ? 'Opened' : m.kind === 'VIDEO' ? 'Video gone' : 'Photo gone'}</T></View>
+  if (m.kind === 'VIDEO') {
+    return (
+      <Press onPress={open} style={[box, { backgroundColor: mine ? color.lav : color.soft }]} accessibilityLabel={`Video${m.body ? `: ${m.body}` : ''}. ${timeLeft(p.expiresAt)}`}>
+        <T w={7}>▶ Video <T s={14} c={mine ? color.inkSoft : color.mute}>{timeLeft(p.expiresAt)}</T></T>
+        {!!m.body && <T>{m.body}</T>}
+      </Press>
+    )
+  }
   // A photo for everyone in the circle shows as a picture; a one-time photo shows only as a label until it is opened.
   if (!p.viewOnce && p.url) {
     const size = fitWithin({ width: p.width, height: p.height }, 220) ?? { width: p.width, height: p.height }
@@ -202,7 +210,7 @@ function Bubble({ m, chatId }: { m: ChatMessage; chatId: string }) {
 }
 
 /** Write, or send a photo. A photo goes to the photo store first, then into the chat. */
-function Bar({ chatId, placeholder, onSent, bottom }: { chatId: string; placeholder: string; onSent: () => void; bottom: number }) {
+function Bar({ chatId, homies, placeholder, onSent, bottom }: { chatId: string; homies: boolean; placeholder: string; onSent: () => void; bottom: number }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const send = useSend(chatId, onSent)
@@ -228,7 +236,9 @@ function Bar({ chatId, placeholder, onSent, bottom }: { chatId: string; placehol
       {busy
         ? <View style={s.busy}><ActivityIndicator color={color.ink} /></View>
         : <>
-            {Platform.OS !== 'web' && <Ib n="cam" t="Take a photo" on={() => void photo('camera')} />}
+            {homies
+              ? <Ib n="cam" t="Open the camera" on={() => router.push({ pathname: '/camera', params: { to: 'chat', chatId } })} />
+              : Platform.OS !== 'web' && <Ib n="cam" t="Take a photo" on={() => void photo('camera')} />}
             <Ib n="img" t="Send a photo" on={() => void photo('library')} />
           </>}
       <TextInput

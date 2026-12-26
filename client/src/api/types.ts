@@ -355,7 +355,7 @@ export interface AppNotification {
   createdAt: Instant
 }
 /** What may buzz the phone or arrive by email. The list in the app always has everything. */
-export interface NotificationSettings { pushFriends: boolean; pushGym: boolean; pushFees: boolean; pushReminders: boolean; emailFees: boolean; emailGym: boolean; emailFriends: boolean; emailStreaks: boolean }
+export interface NotificationSettings { pushFriends: boolean; pushGym: boolean; pushFees: boolean; pushReminders: boolean; emailFees: boolean; emailGym: boolean; emailFriends: boolean; emailStreaks: boolean; quietHours: boolean }
 export interface PushTest { result: 'SENT' | 'NO_DEVICE' | 'NOT_CONFIGURED' | 'FAILED'; devices: number; error: string | null }
 
 // Workouts, records and the leaderboard
@@ -407,12 +407,14 @@ export interface FeedPost {
   likesCount: number
   commentsCount: number
   likedByMe: boolean
+  /** 0 to 3: how hard I hyped it. */
+  myHype: number
 }
 export interface Photo { url: string; width: number; height: number }
 export interface PostComment { commentId: string; body: string; createdAt: Instant; author: PersonName; isMine: boolean; canDelete: boolean }
 /** Where and how to send a photo. Every field goes along as it is. */
 export interface UploadPermit { uploadUrl: string; fields: Record<string, string> }
-export interface Liked { postId: string; likedByMe: boolean; likesCount: number }
+export interface Liked { postId: string; likedByMe: boolean; likesCount: number; myHype: number }
 /** stats is null when the person does not show them to you. */
 export interface PersonProfile extends Person {
   bio: string | null
@@ -504,7 +506,7 @@ export interface ChatPhoto {
 }
 export interface ChatMessage {
   messageId: string
-  kind: 'TEXT' | 'PHOTO' | 'SYSTEM'
+  kind: 'TEXT' | 'PHOTO' | 'VIDEO' | 'SYSTEM'
   sender: PersonName | null
   isMine: boolean
   body: string | null
@@ -513,3 +515,92 @@ export interface ChatMessage {
 }
 export interface Chats { items: ChatSummary[]; unread: number }
 export interface ChatPage { items: ChatMessage[]; hasMore: boolean }
+
+// Stories
+export interface StoryRing { person: PersonName; isMe: boolean; count: number; unseen: boolean; latestAt: Instant }
+export interface Story {
+  storyId: string
+  kind: 'PHOTO' | 'VIDEO'
+  url: string
+  width: number
+  height: number
+  caption: string | null
+  isMine: boolean
+  seen: boolean
+  /** Mine only. */
+  viewCount: number | null
+  createdAt: Instant
+  expiresAt: Instant
+}
+export interface PersonStories { person: PersonName; items: Story[] }
+export interface StoryViewer { person: PersonName; viewedAt: Instant }
+
+// A gym's community
+export interface CommunityPage {
+  gym: { gymId: string; name: string; city: string | null }
+  memberCount: number
+  mutuals: { count: number; people: PersonName[] }
+  isAdmin: boolean
+  isOwner: boolean
+  chat: { allowed: boolean; canWrite: boolean; unread: number }
+  notice: { title: string; body: string; at: Instant } | null
+  activeChallenges: number
+}
+export interface CommunityMember { person: PersonName; role: 'OWNER' | 'TRAINER' | 'MEMBER'; streak: number; inToday: boolean; mutual: boolean; isMe: boolean }
+export interface CommunityMessage {
+  messageId: string
+  sender: PersonName | null
+  role: 'OWNER' | 'TRAINER' | 'MEMBER' | null
+  mutual: boolean
+  isMine: boolean
+  body: string | null
+  createdAt: Instant
+}
+export interface GroupChallengeRow { person: PersonName; isMe: boolean; value: number; text: string; reached: boolean }
+export interface GroupChallenge {
+  challengeId: string
+  title: string
+  scope: 'GYM' | 'FRIENDS'
+  gymId: string | null
+  gymName: string | null
+  kind: 'CHECK_INS' | 'LIFT'
+  goal: number | null
+  exercise: string | null
+  days: number
+  startDate: Day
+  endDate: Day
+  daysLeft: number
+  status: 'ACTIVE' | 'DONE'
+  creator: PersonName
+  mine: boolean
+  joined: boolean
+  memberCount: number
+  board: GroupChallengeRow[]
+}
+
+// Aura boards and who may notify me
+
+export type AuraBoardKind = 'STREAK' | 'STRENGTH' | 'VOLUME' | 'CONSISTENCY'
+export type AuraScope = 'GYM' | 'CITY' | 'FRIENDS'
+export type AuraPeriod = 'WEEK' | 'MONTH' | 'ALL'
+export interface AuraRow { rank: number; person: PersonName; isMe: boolean; score: number; text: string; gymName: string | null }
+export interface AuraBoard {
+  board: AuraBoardKind
+  scope: AuraScope
+  period: AuraPeriod
+  exercise: string
+  exerciseName: string
+  longest: boolean
+  weightClass: boolean
+  myClass: string | null
+  gymName: string
+  city: string | null
+  joined: { city: boolean; strength: boolean; volume: boolean }
+  needsBodyWeight: boolean
+  items: AuraRow[]
+  me: AuraRow | null
+}
+export interface AuraSettings { cityBoard: boolean; strengthBoard: boolean; volumeBoard: boolean; bodyWeightKg: number | null; strengthFormula: 'MEN' | 'WOMEN' | null; weightClass: string | null }
+export type AlertMode = 'EVERYONE' | 'CHOSEN' | 'NONE'
+export interface AlertChoice { mode: AlertMode; chosen: string[] }
+export interface AlertPrefs { people: AlertChoice; communities: AlertChoice }

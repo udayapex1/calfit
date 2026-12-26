@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Award, Compass, Eye, Bell, BellOff, Building2, Dumbbell, MapPin, MessageCircle, Smartphone, UserPen, Wallet } from 'lucide-react-native'
+import { Award, Compass, Eye, Bell, BellOff, Building2, Dumbbell, MapPin, MessageCircle, Smartphone, Trophy, UserPen, Wallet } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -44,6 +44,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
         {!member && <Row left={<RowIcon icon={Award} />} title="Your streak and badges" onPress={() => router.push('/streak')} />}
         {!member && <Row left={<RowIcon icon={Dumbbell} />} title="Your training" sub="Workouts, records and leaderboard" onPress={() => router.push('/profile')} />}
         {!member && <Row left={<RowIcon icon={Compass} />} title="Friends" sub="Find people and see their activity" onPress={() => router.push('/explore')} />}
+        {member && <Row left={<RowIcon icon={Trophy} />} title="Aura boards" sub="City, strength and volume boards, and your body weight" onPress={() => router.push('/aura-settings')} />}
         <Row left={<RowIcon icon={Eye} />} title="What you share" sub="Activity, check-ins, search and blocked people" onPress={() => router.push('/sharing')} />
         <Row left={<RowIcon icon={push === 'on' ? Bell : BellOff} />} title="Notifications" sub={push === 'on' ? 'On your phone and by email' : push ? PUSH_TEXT[push] : undefined} onPress={() => router.push('/notification-settings')} />
       </Section>

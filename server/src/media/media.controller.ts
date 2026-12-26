@@ -36,7 +36,7 @@ export class MediaController {
       'Then send public_id, version, signature, width and height of the answer along with the post, profile photo or gym photo, within 20 ' +
       'hours. The permission is valid for one hour and one photo. An unused photo is deleted after a day.',
   })
-  @ApiBody({ schema: { type: 'object', required: ['purpose'], properties: { purpose: { type: 'string', enum: ['POST', 'AVATAR', 'GYM', 'CHAT'] } } } })
+  @ApiBody({ schema: { type: 'object', required: ['purpose'], properties: { purpose: { type: 'string', enum: ['POST', 'AVATAR', 'GYM', 'CHAT', 'STORY', 'STORY_VIDEO', 'CHAT_VIDEO'] } } } })
   @ApiResponse({ status: 201, description: '{ uploadUrl, fields }' })
   @ApiResponse({ status: 429, description: 'TOO_MANY_PHOTOS' })
   @ApiResponse({ status: 503, description: 'PHOTOS_NOT_AVAILABLE' })

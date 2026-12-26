@@ -98,7 +98,7 @@ function Navigation() {
         <Stack.Screen name="member" options={{ animation: 'fade' }} />
         <Stack.Screen name="trainer" options={{ animation: 'fade' }} />
         <Stack.Screen name="owner" options={{ animation: 'fade' }} />
-        <Stack.Screen name="snap" options={{ animation: 'fade', presentation: 'fullScreenModal', contentStyle: { backgroundColor: color.ink } }} />
+        {['snap', 'camera', 'send', 'story/[id]'].map((name) => <Stack.Screen key={name} name={name} options={{ animation: 'fade', presentation: 'fullScreenModal', contentStyle: { backgroundColor: color.ink } }} />)}
         {['check-in', 'gym/qr'].map((name) => <Stack.Screen key={name} name={name} options={{ animation: 'slide_from_bottom' }} />)}
         {[
           'gyms', 'join', 'create-gym', 'verify-phone', 'notifications', 'notices', 'account', 'edit-profile', 'streak', 'share', 'my-fees', 'my-plan/[id]',
@@ -108,7 +108,7 @@ function Navigation() {
           'templates/index', 'templates/view', 'templates/edit', 'broadcast',
           'profile', 'leaderboard', 'workouts/index', 'workouts/log', 'workouts/[id]', 'records/[exercise]', 'gym/lifts',
           'plans', 'explore', 'activity', 'sharing', 'notification-settings', 'people/[id]', 'people/connections', 'posts/new', 'posts/[id]',
-          'buddies', 'challenges/index', 'challenges/new', 'homies', 'inbox', 'chat/[id]',
+          'buddies', 'challenges/index', 'challenges/new', 'homies', 'inbox', 'chat/[id]', 'group-challenges/new', 'group-challenges/[id]', 'aura-settings', 'alerts', 'bell',
         ].map((name) => <Stack.Screen key={name} name={name} />)}
       </Stack.Protected>
     </Stack>

@@ -7,8 +7,9 @@ import { useMe } from '@/api/auth'
 import { useMyCheckIns, useStreak } from '@/api/check-ins'
 import { useCircles } from '@/api/circle'
 import { useMyFees } from '@/api/fees'
-import { useBroadcasts, useNotifications } from '@/api/notices'
+import { STAFF_TYPES, useBroadcasts, useNotifications } from '@/api/notices'
 import { useChatsUnread } from '@/api/chat'
+import { useStoryRings } from '@/api/stories'
 import { queryClient } from '@/api/query'
 import { useConnections, useFeed, type FeedScope } from '@/api/social'
 import type { FeedPost, Streak } from '@/api/types'
@@ -24,7 +25,7 @@ import { streakLine } from '@/lib/streak'
 import { useAccess, useCurrent, useGymId } from '@/state/current'
 import { color } from '@/theme'
 
-const KEYS = ['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications', 'me-buddies', 'me-circle', 'me-chats-unread', 'me-challenges', 'people']
+const KEYS = ['me', 'me-streak', 'me-check-ins', 'me-plans', 'me-fitness', 'me-notifications', 'me-buddies', 'me-circle', 'me-chats-unread', 'me-stories', 'me-challenges', 'people']
 
 export default function MemberHome() {
   const gymId = useGymId()
@@ -60,7 +61,9 @@ export default function MemberHome() {
 function Head() {
   const { data: me } = useMe()
   const current = useCurrent()
-  const noticed = useNotifications().items.some((n) => !n.readAt)
+  const unreadList = useNotifications().items.filter((n) => !n.readAt)
+  const noticed = unreadList.some((n) => !STAFF_TYPES.has(n.type))
+  const bell = unreadList.some((n) => STAFF_TYPES.has(n.type))
   const messages = useChatsUnread(me?.ageGroup === 'ADULT').data?.unread ?? 0
   const unread = noticed || messages > 0
   return (
@@ -70,6 +73,7 @@ function Head() {
         <T s={25} w={8}>calfit</T>
       </Pressable>
       <Ib n="find" t="Find people" on={() => router.push('/explore')} />
+      <Ib n="bell" t={bell ? 'Notices, new' : 'Notices'} on={() => router.push('/bell')} dot={bell && color.alert} />
       <Ib n="msg" t={messages > 0 ? `Inbox, ${messages} new ${messages === 1 ? 'chat' : 'chats'}` : 'Inbox'} on={() => router.push({ pathname: '/inbox', params: messages > 0 || !noticed ? {} : { tab: 'activity' } })} dot={unread && color.alert} />
       {me?.ageGroup === 'ADULT' && <Ib n="plus" t="New post" on={() => router.push('/posts/new')} />}
     </View>
@@ -81,19 +85,39 @@ function Faces() {
   const { data: me } = useMe()
   const streak = useStreak().data
   const following = useConnections(me?.id ?? '', 'following')
+  const rings = useStoryRings(me?.ageGroup === 'ADULT').data?.items ?? []
   const week = useWeek()
   if (!me) return null
+  const mine = rings.find((r) => r.isMe)
+  const others = rings.filter((r) => !r.isMe)
+  const withStory = new Set(others.map((r) => r.person.userId))
+  const adult = me.ageGroup === 'ADULT'
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`You, ${streak?.currentStreak ?? 0} day streak`} onPress={() => router.navigate('/member/me')} style={s.face}>
-        <Ring name={me.name} url={me.avatarUrl} part={streak?.checkedInToday ? 1 : week.filter((d) => d.done).length / 7} fresh={!!streak?.checkedInToday} />
-        <T s={13}>You</T>
-      </Pressable>
+      <View style={s.face}>
+        <Pressable accessibilityRole="button" accessibilityLabel={mine ? 'Your story' : adult ? 'Add to your story' : `You, ${streak?.currentStreak ?? 0} day streak`}
+          onPress={() => (mine ? router.push({ pathname: '/story/[id]', params: { id: me.id } }) : adult ? router.push({ pathname: '/camera', params: { to: 'story' } }) : router.navigate('/member/me'))} style={s.face}>
+          <Ring name={me.name} url={me.avatarUrl} part={mine ? 1 : streak?.checkedInToday ? 1 : week.filter((d) => d.done).length / 7} fresh={!!mine || !!streak?.checkedInToday} />
+          <T s={13}>{mine ? 'Your story' : 'You'}</T>
+        </Pressable>
+        {adult && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={8} onPress={() => router.push({ pathname: '/camera', params: { to: 'story' } })} style={s.add}>
+            <Ic n="plus" s={14} c={color.onInk} w={2.6} />
+          </Pressable>
+        )}
+      </View>
+      {others.map((r) => (
+        <Pressable key={r.person.userId} accessibilityRole="button" accessibilityLabel={`${r.person.name ?? r.person.username ?? 'Someone'}, ${r.unseen ? 'new story' : 'story'}`}
+          onPress={() => router.push({ pathname: '/story/[id]', params: { id: r.person.userId } })} style={s.face}>
+          <Ring name={r.person.name} url={r.person.avatarUrl} part={1} fresh={r.unseen} />
+          <T s={13} w={r.unseen ? 7 : 5} numberOfLines={1} style={{ maxWidth: 70 }}>{(r.person.name ?? r.person.username ?? '').split(' ')[0]}</T>
+        </Pressable>
+      ))}
       <Pressable accessibilityRole="button" accessibilityLabel="Invite a friend to a streak together" onPress={() => router.push('/buddies')} style={s.face}>
         <View style={s.invite}><Ic n="com" c={color.acc} /></View>
         <T s={13}>Invite</T>
       </Pressable>
-      {following.items.map((p) => (
+      {following.items.filter((p) => !withStory.has(p.userId)).map((p) => (
         <Pressable key={p.userId} accessibilityRole="button" accessibilityLabel={p.name ?? p.username ?? 'Someone'} onPress={() => router.push({ pathname: '/people/[id]', params: { id: p.userId } })} style={s.face}>
           <Ring name={p.name} url={p.avatarUrl} />
           <T s={13} numberOfLines={1} style={{ maxWidth: 70 }}>{(p.name ?? p.username ?? '').split(' ')[0]}</T>
@@ -174,6 +198,7 @@ const s = StyleSheet.create({
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44 },
   face: { alignItems: 'center', gap: 6 },
   invite: { width: 66, height: 66, borderRadius: 33, backgroundColor: color.soft, alignItems: 'center', justifyContent: 'center' },
+  add: { position: 'absolute', right: 0, top: 46, width: 22, height: 22, borderRadius: 11, backgroundColor: color.acc, borderWidth: 2, borderColor: color.app, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: 28, backgroundColor: color.ink, padding: 20, overflow: 'hidden' },
   week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   day: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },

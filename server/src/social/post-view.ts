@@ -17,7 +17,7 @@ export const postSelect = (me: string) =>
     gym: { select: { name: true } },
     workout: { select: { lifts: { select: { id: true, exercise: true, weightKg: true, reps: true, performedOn: true, status: true } } } },
     badge: { select: { badge: { select: { code: true, name: true, streakThreshold: true } } } },
-    likes: { where: { userId: me }, select: { userId: true } },
+    likes: { where: { userId: me }, select: { userId: true, level: true } },
     _count: { select: { likes: { where: { user: { status: 'ACTIVE' } } }, comments: { where: visibleComments(me) } } },
   }) satisfies Prisma.PostSelect;
 
@@ -55,6 +55,7 @@ export function toPost(me: string, p: PostRow) {
     likesCount: p._count.likes,
     commentsCount: p._count.comments,
     likedByMe: p.likes.length > 0,
+    myHype: p.likes[0]?.level ?? 0, // 0 to 3
   };
 }
 export type PostView = ReturnType<typeof toPost>;

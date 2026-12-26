@@ -10,7 +10,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { isUploadAnswer, sign } from './cloudinary.js';
 import type { UploadedPhoto } from './media.schemas.js';
 
-type Purpose = 'POST' | 'AVATAR' | 'GYM' | 'CHAT';
+type Purpose = 'POST' | 'AVATAR' | 'GYM' | 'CHAT' | 'STORY' | 'STORY_VIDEO' | 'CHAT_VIDEO';
+// Short videos: stories and Homies chats. Cloudinary keeps them apart from images.
+const VIDEO = new Set<string>(['STORY_VIDEO', 'CHAT_VIDEO']);
+const kindOf = (purpose: string) => (VIDEO.has(purpose) ? 'video' : 'image');
 type MediaDb = Pick<Prisma.TransactionClient, 'mediaUpload' | 'postMedia'>;
 
 const MAX_UPLOADS_PER_DAY = 60;
@@ -20,8 +23,17 @@ const CLEAN_BATCH = 100;
 const CLOUDINARY_TIMEOUT_MS = 10_000;
 
 // Never larger than needed on a phone. Cloudinary picks the format and quality for each phone (f_auto, q_auto).
-const SHOWN = { POST: 'c_limit,w_1080,f_auto,q_auto', AVATAR: 'c_fill,g_auto,w_256,h_256,f_auto,q_auto', GYM: 'c_limit,w_1280,f_auto,q_auto', CHAT: 'c_limit,w_1080,f_auto,q_auto' } as const;
-const FOLDER = { POST: 'posts', AVATAR: 'avatars', GYM: 'gyms', CHAT: 'chats' } as const;
+// A video plays at most 15 seconds, at phone size, as MP4.
+const SHOWN = {
+  POST: 'c_limit,w_1080,f_auto,q_auto',
+  AVATAR: 'c_fill,g_auto,w_256,h_256,f_auto,q_auto',
+  GYM: 'c_limit,w_1280,f_auto,q_auto',
+  CHAT: 'c_limit,w_1080,f_auto,q_auto',
+  STORY: 'c_limit,w_1080,f_auto,q_auto',
+  STORY_VIDEO: 'c_limit,w_720,du_15,q_auto',
+  CHAT_VIDEO: 'c_limit,w_720,du_15,q_auto',
+} as const;
+const FOLDER = { POST: 'posts', AVATAR: 'avatars', GYM: 'gyms', CHAT: 'chats', STORY: 'stories', STORY_VIDEO: 'stories', CHAT_VIDEO: 'chats' } as const;
 
 // Photos go straight from the phone to Cloudinary. This server signs each upload, accepts a photo only with
 // Cloudinary's own signed answer, and deletes photos that are no longer used.
@@ -46,16 +58,19 @@ export class MediaService implements OnModuleDestroy {
     const recent = await this.prisma.mediaUpload.count({ where: { userId, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
     if (recent >= MAX_UPLOADS_PER_DAY) throw tooMany('TOO_MANY_PHOTOS', 'You have uploaded many photos today. Please try again tomorrow.');
     const publicId = `calfit/${FOLDER[purpose]}/${randomUUID()}`; // no user id: the link is public
-    const signed = {
-      allowed_formats: 'jpg,png,webp',
-      overwrite: 'false',
-      public_id: publicId,
-      timestamp: String(Math.floor(Date.now() / 1000)),
-      transformation: 'c_limit,h_1600,w_1600', // stores the re-encoded photo, without the camera's hidden data
-    };
+    const video = VIDEO.has(purpose);
+    const signed: Record<string, string> = video
+      ? { allowed_formats: 'mp4,mov,webm,3gp', overwrite: 'false', public_id: publicId, timestamp: String(Math.floor(Date.now() / 1000)) }
+      : {
+          allowed_formats: 'jpg,png,webp',
+          overwrite: 'false',
+          public_id: publicId,
+          timestamp: String(Math.floor(Date.now() / 1000)),
+          transformation: 'c_limit,h_1600,w_1600', // stores the re-encoded photo, without the camera's hidden data
+        };
     await this.prisma.mediaUpload.create({ data: { publicId, userId, purpose, deleteAt: new Date(Date.now() + KEEP_UNUSED_MS) } });
     return {
-      uploadUrl: `${this.config.get('CLOUDINARY_API_URL', { infer: true })}/v1_1/${account.cloud}/image/upload`,
+      uploadUrl: `${this.config.get('CLOUDINARY_API_URL', { infer: true })}/v1_1/${account.cloud}/${kindOf(purpose)}/upload`,
       fields: { ...signed, api_key: account.key, signature: sign(signed, account.secret) },
     };
   }
@@ -71,7 +86,8 @@ export class MediaService implements OnModuleDestroy {
       : { count: 0 };
     if (taken.count !== 1) throw conflict('PHOTO_NOT_USABLE', 'The photo did not arrive. Please add it again.');
     const base = this.config.get('CLOUDINARY_DELIVERY_URL', { infer: true });
-    return { publicId: photo.publicId, url: `${base}/${account.cloud}/image/upload/${SHOWN[purpose]}/v${photo.version}/${photo.publicId}` };
+    const ending = VIDEO.has(purpose) ? '.mp4' : '';
+    return { publicId: photo.publicId, url: `${base}/${account.cloud}/${kindOf(purpose)}/upload/${SHOWN[purpose]}/v${photo.version}/${photo.publicId}${ending}` };
   }
 
   // Marks photos for deletion, in the transaction that stops using them.
@@ -115,20 +131,20 @@ export class MediaService implements OnModuleDestroy {
       where: { deleteAt: { lte: new Date() } },
       orderBy: { deleteAt: 'asc' },
       take: CLEAN_BATCH,
-      select: { publicId: true },
+      select: { publicId: true, purpose: true },
     });
     const gone: string[] = [];
-    for (const { publicId } of due) if (await this.destroy(publicId, account)) gone.push(publicId);
+    for (const { publicId, purpose } of due) if (await this.destroy(publicId, kindOf(purpose), account)) gone.push(publicId);
     if (gone.length > 0) await this.prisma.mediaUpload.deleteMany({ where: { publicId: { in: gone } } });
     const failed = due.length - gone.length;
     if (failed > 0) this.logger.warn(`${failed} photo(s) could not be deleted and are tried again`);
     return { deleted: gone.length, failed };
   }
 
-  private async destroy(publicId: string, account: { cloud: string; key: string; secret: string }): Promise<boolean> {
+  private async destroy(publicId: string, kind: 'image' | 'video', account: { cloud: string; key: string; secret: string }): Promise<boolean> {
     const signed = { invalidate: 'true', public_id: publicId, timestamp: String(Math.floor(Date.now() / 1000)) };
     try {
-      const response = await fetch(`${this.config.get('CLOUDINARY_API_URL', { infer: true })}/v1_1/${account.cloud}/image/destroy`, {
+      const response = await fetch(`${this.config.get('CLOUDINARY_API_URL', { infer: true })}/v1_1/${account.cloud}/${kind}/destroy`, {
         method: 'POST',
         body: new URLSearchParams({ ...signed, api_key: account.key, signature: sign(signed, account.secret) }),
         signal: AbortSignal.timeout(CLOUDINARY_TIMEOUT_MS),

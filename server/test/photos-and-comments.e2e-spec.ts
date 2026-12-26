@@ -75,7 +75,7 @@ beforeAll(async () => {
       if (cloudDown) return answer(500, {});
       if (signature !== signed(params)) return answer(401, { error: { message: 'Invalid Signature' } });
       const id = params.public_id!;
-      if (req.url === '/v1_1/e2e-cloud/image/destroy') return answer(200, { result: stored.delete(id) ? 'ok' : 'not found' });
+      if (req.url?.endsWith('/destroy')) return answer(200, { result: stored.delete(id) ? 'ok' : 'not found' });
       stored.add(id);
       return answer(200, { public_id: id, version: 1700000000, signature: signed({ public_id: id, version: '1700000000' }), width: 1200, height: 900 });
     });
@@ -202,7 +202,7 @@ const notices = (p: Person, type: string) => prisma.notification.count({ where: 
 const makeFriends = async (a: Person, b: Person) => { await follow(a, b); await follow(b, a); };
 const privately = (p: Person) => patch(p, '/users/me/profile', { privacy: 'PRIVATE' });
 
-async function upload(p: Person, purpose: 'POST' | 'AVATAR' | 'GYM' | 'CHAT' = 'POST'): Promise<Json> {
+async function upload(p: Person, purpose: 'POST' | 'AVATAR' | 'GYM' | 'CHAT' | 'STORY' | 'STORY_VIDEO' | 'CHAT_VIDEO' = 'POST'): Promise<Json> {
   const permit = await post(p, '/users/me/uploads', { purpose });
   expect(permit.status).toBe(201);
   const res = await fetch(permit.json.uploadUrl, { method: 'POST', body: new URLSearchParams({ ...permit.json.fields, file: 'photo' }) });
@@ -453,5 +453,99 @@ describe('chat photos', () => {
 
     const row = await prisma.mediaUpload.findUniqueOrThrow({ where: { publicId: photo.publicId } });
     expect(Math.abs(row.deleteAt!.getTime() - new Date(sent.json.photo.expiresAt).getTime())).toBeLessThan(1000);
+  });
+});
+
+describe('stories', () => {
+  it('shows a story to followers for 24 hours, counts who watched, and takes replies as messages', async () => {
+    const a = await adult('sta');
+    const b = await adult('stb');
+    const c = await adult('stc');
+    await makeFriends(a, b);
+    await follow(c, a); // a follower who is not a friend
+
+    const photo = await upload(a, 'STORY');
+    expect((await post(a, '/users/me/stories', {})).status).toBe(400);
+    const added = await post(a, '/users/me/stories', { photo, caption: 'Leg day' });
+    expect(added.status).toBe(201);
+    expect(added.json).toMatchObject({ kind: 'PHOTO', caption: 'Leg day', isMine: true, seen: true, viewCount: 0 });
+    const left = new Date(added.json.expiresAt).getTime() - Date.now();
+    expect(left).toBeGreaterThan(23.9 * 3600_000);
+    const storyId = added.json.storyId as string;
+
+    expect((await get(a, '/users/me/stories')).json.items).toMatchObject([{ isMe: true, count: 1 }]);
+    expect((await get(b, '/users/me/stories')).json.items).toMatchObject([{ person: { userId: a.id }, unseen: true, count: 1 }]);
+    expect((await get(c, '/users/me/stories')).json.items).toMatchObject([{ person: { userId: a.id }, unseen: true }]);
+
+    // Someone who does not follow sees nothing.
+    const d = await adult('std');
+    expect((await get(d, '/users/me/stories')).json.items).toEqual([]);
+    expect((await get(d, `/people/${a.id}/stories`)).status).toBe(404);
+    expect((await post(d, `/stories/${storyId}/view`)).status).toBe(404);
+
+    const list = await get(b, `/people/${a.id}/stories`);
+    expect(list.json.items).toMatchObject([{ storyId, seen: false, viewCount: null }]);
+    expect((await post(b, `/stories/${storyId}/view`)).status).toBe(204);
+    expect((await post(b, `/stories/${storyId}/view`)).status).toBe(204);
+    expect((await get(b, '/users/me/stories')).json.items).toMatchObject([{ unseen: false }]);
+    expect((await get(a, `/people/${a.id}/stories`)).json.items).toMatchObject([{ viewCount: 1 }]);
+    expect((await get(a, `/stories/${storyId}/viewers`)).json.items).toMatchObject([{ person: { userId: b.id } }]);
+    expect((await get(b, `/stories/${storyId}/viewers`)).status).toBe(404);
+
+    // A friend's reply arrives as a message; a follower who is not a friend cannot message.
+    const reply = await post(b, `/stories/${storyId}/reply`, { text: 'Beast mode' });
+    expect(reply.status).toBe(200);
+    const lines = (await get(a, `/users/me/chats/${reply.json.chatId}/messages`)).json.items as Json[];
+    expect(lines.at(-1)).toMatchObject({ kind: 'TEXT', body: 'Replied to your story: Beast mode' });
+    expect((await post(c, `/stories/${storyId}/reply`, { text: 'Hi' })).json.code).toBe('CANNOT_MESSAGE');
+
+    // A block hides it both ways.
+    expect((await put(a, `/people/${c.id}/block`)).status).toBeLessThan(300);
+    expect((await get(c, '/users/me/stories')).json.items).toEqual([]);
+
+    // Deleting it takes the file away.
+    expect((await del(b, `/stories/${storyId}`)).status).toBe(404);
+    expect((await del(a, `/stories/${storyId}`)).status).toBe(204);
+    await settle();
+    expect(stored.has(photo.publicId)).toBe(false);
+    expect((await get(b, '/users/me/stories')).json.items).toEqual([]);
+  });
+
+  it('takes a short video, shows it to the circle, and lets it go after 24 hours', async () => {
+    const a = await adult('sva');
+    const b = await adult('svb');
+    await makeFriends(a, b);
+    expect((await post(a, '/users/me/circle/invites', { userId: b.id })).status).toBe(201);
+    const invite = await prisma.circleMember.findFirstOrThrow({ where: { ownerId: a.id, memberId: b.id } });
+    expect((await post(b, `/users/me/circle/invites/${invite.id}`, { accept: true })).status).toBe(200);
+    // b stops following: the circle still shows the story.
+    expect((await del(b, `/people/${a.id}/follow`)).status).toBeLessThan(300);
+
+    const video = await upload(a, 'STORY_VIDEO');
+    expect((await post(a, '/users/me/stories', { photo: video })).status).toBe(409); // a video upload is not a photo
+    const added = await post(a, '/users/me/stories', { video });
+    expect(added.status).toBe(201);
+    expect(added.json.kind).toBe('VIDEO');
+    expect(added.json.url).toMatch(/\/video\/upload\/c_limit,w_720,du_15,q_auto\/v\d+\/calfit\/stories\/.+\.mp4$/);
+    expect((await get(b, '/users/me/stories')).json.items).toMatchObject([{ person: { userId: a.id }, unseen: true }]);
+
+    // A video goes to the Homies chat, never to one person.
+    const homies = ((await get(a, '/users/me/chats')).json.items as Json[]).find((x) => x.kind === 'HOMIES')!;
+    const direct = (await post(a, '/users/me/chats/direct', { userId: b.id })).json.chatId as string;
+    const clip = await upload(a, 'CHAT_VIDEO');
+    expect((await post(a, `/users/me/chats/${direct}/messages`, { video: clip })).json.code).toBe('VIDEO_HOMIES_ONLY');
+    const sent = await post(a, `/users/me/chats/${homies.chatId}/messages`, { video: clip });
+    expect(sent.status).toBe(201);
+    expect(sent.json).toMatchObject({ kind: 'VIDEO', photo: { viewOnce: false } });
+    expect(sent.json.photo.url).toMatch(/\.mp4$/);
+    expect((await post(b, `/users/me/chats/${homies.chatId}/messages/${sent.json.messageId}/view`)).status).toBe(200);
+
+    // After 24 hours the story is gone and its file is deleted.
+    await prisma.story.updateMany({ where: { userId: a.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await prisma.mediaUpload.updateMany({ where: { publicId: video.publicId }, data: { deleteAt: new Date(Date.now() - 1000) } });
+    await settle();
+    expect(stored.has(video.publicId)).toBe(false);
+    expect((await get(b, '/users/me/stories')).json.items).toEqual([]);
+    expect((await get(a, '/users/me/stories')).json.items).toEqual([]);
   });
 });

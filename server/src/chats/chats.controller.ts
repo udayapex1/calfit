@@ -61,8 +61,11 @@ export class ChatsController {
   }
 
   @Post(':chatId/messages')
-  @ApiOperation({ summary: 'Send a message: text, or a photo uploaded with purpose CHAT', description: 'A photo lasts 24 hours. In a DIRECT chat it can be opened once.' })
-  @ApiBody({ schema: { type: 'object', properties: { text: { type: 'string', maxLength: 1000 }, photo: { type: 'object', description: "Cloudinary's answer to the upload" } } } })
+  @ApiOperation({
+    summary: 'Send a message: text, a photo uploaded with purpose CHAT, or a video uploaded with purpose CHAT_VIDEO',
+    description: 'A photo or video lasts 24 hours. In a DIRECT chat a photo can be opened once. A video goes to Homies chats only (VIDEO_HOMIES_ONLY).',
+  })
+  @ApiBody({ schema: { type: 'object', properties: { text: { type: 'string', maxLength: 1000 }, photo: { type: 'object', description: "Cloudinary's answer to the upload" }, video: { type: 'object', description: "Cloudinary's answer to the upload" } } } })
   @ApiResponse({ status: 201, description: 'Message' })
   @ApiResponse({ status: 403, description: 'CANNOT_MESSAGE' })
   @ApiResponse({ status: 409, description: 'PHOTO_NOT_USABLE' })

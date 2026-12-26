@@ -1,4 +1,5 @@
-import { BellOff, BellRing, Send } from 'lucide-react-native'
+import { router } from 'expo-router'
+import { BellOff, BellRing, Send, Users } from 'lucide-react-native'
 import { useState } from 'react'
 
 import { useMe } from '@/api/auth'
@@ -14,10 +15,11 @@ import { color } from '@/theme'
 
 type Option = { key: keyof NotificationSettings; title: string; text: string }
 const PHONE: Option[] = [
-  { key: 'pushFriends', title: 'Friends', text: 'Followers, likes, comments, cheers, streaks together and challenges. Without a sound from 10 pm to 8 am.' },
+  { key: 'pushFriends', title: 'Friends', text: 'Followers, likes, comments, cheers, messages, your circle and challenges.' },
   { key: 'pushGym', title: 'Gym', text: 'Notices, plans and join requests.' },
   { key: 'pushFees', title: 'Fees', text: 'Reminders and receipts.' },
   { key: 'pushReminders', title: 'Streak and badges', text: 'A nudge before your streak, or a streak together, ends.' },
+  { key: 'quietHours', title: 'Quiet hours', text: 'No sound or pop-up from 10 pm to 8 am. They wait in your notifications.' },
 ]
 const EMAIL: Option[] = [
   { key: 'emailFees', title: 'Fees', text: 'When a fee is due, and a receipt when you pay.' },
@@ -48,6 +50,7 @@ export default function NotificationSettingsScreen() {
       <Loaded query={query} rows={5}>
         {(now) => <>
           {list('On your phone', PHONE, now)}
+          <Row left={<RowIcon icon={Users} />} title="Notify me from" sub="Everyone you follow, only the ones you choose, or no one" onPress={() => router.push('/alerts')} />
           {list('By email', EMAIL, now, me?.email ? `Sent to ${me.email}` : 'Your account has no email address, so none are sent.')}
         </>}
       </Loaded>

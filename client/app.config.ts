@@ -11,7 +11,8 @@ const widget = (name: string, label: string, description: string, columns: 2 | 4
   resizeMode: 'horizontal|vertical' as const, updatePeriodMillis: 3_600_000, previewImage: `./assets/widgets/${preview}.png`,
 })
 
-const CAMERA = 'CALFIT uses the camera to scan the check-in code at your gym and to take photos that you share.'
+const CAMERA = 'CALFIT uses the camera to scan the check-in code at your gym and to take photos and short videos that you share.'
+const MIC = 'CALFIT records sound with the short videos you take for your story or your homies.'
 
 const config: ExpoConfig = {
   name: 'CALFIT',
@@ -41,14 +42,15 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-status-bar',
     'expo-sharing',
+    'expo-video',
     // Deliberately blank: the logo is drawn by the opening animation (src/components/Intro.tsx), which starts from an empty
     // screen. Without an image Android 12+ would show the app icon here.
     ['expo-splash-screen', { image: './assets/splash-blank.png', imageWidth: 160, backgroundColor: '#E4DCFB' }],
     [
       'expo-camera',
-      { cameraPermission: CAMERA, recordAudioAndroid: false, microphonePermission: false },
+      { cameraPermission: CAMERA, recordAudioAndroid: true, microphonePermission: MIC },
     ],
-    ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: 'CALFIT opens your photos so that you can pick one to share.', microphonePermission: false }],
+    ['expo-image-picker', { cameraPermission: CAMERA, photosPermission: 'CALFIT opens your photos and videos so that you can pick one to share.', microphonePermission: MIC }],
     [
       'expo-location',
       { locationWhenInUsePermission: 'CALFIT checks that you are at the gym when you check in. Your location is not stored.' },

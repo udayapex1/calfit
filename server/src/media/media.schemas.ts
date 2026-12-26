@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const uploadRequestSchema = z.strictObject({ purpose: z.enum(['POST', 'AVATAR', 'GYM', 'CHAT']) });
+export const uploadRequestSchema = z.strictObject({ purpose: z.enum(['POST', 'AVATAR', 'GYM', 'CHAT', 'STORY', 'STORY_VIDEO', 'CHAT_VIDEO']) });
 export type UploadRequestDto = z.infer<typeof uploadRequestSchema>;
 
 // What Cloudinary answered to the upload. Its signature proves that the photo is there; nothing else in it is trusted.

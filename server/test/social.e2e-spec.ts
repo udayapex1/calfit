@@ -381,10 +381,10 @@ describe('likes and cheers', () => {
     const [a, b] = [await adult('la'), await adult('lb')];
     await bench(a, 70);
     const postId = (await feed(a))[0]!.postId as string;
-    expect((await put(b, `/posts/${postId}/like`)).json).toEqual({ postId, likedByMe: true, likesCount: 1 });
+    expect((await put(b, `/posts/${postId}/like`)).json).toEqual({ postId, likedByMe: true, likesCount: 1, myHype: 1 });
     expect((await put(b, `/posts/${postId}/like`)).json.likesCount).toBe(1);
     expect((await put(a, `/posts/${postId}/like`)).json.likesCount).toBe(2);
-    expect((await del(b, `/posts/${postId}/like`)).json).toEqual({ postId, likedByMe: false, likesCount: 1 });
+    expect((await del(b, `/posts/${postId}/like`)).json).toEqual({ postId, likedByMe: false, likesCount: 1, myHype: 0 });
     await put(b, `/posts/${postId}/like`);
     expect(await notices(a, 'LIKE')).toBe(1);
     expect((await put(b, '/posts/nope/like')).status).toBe(404);

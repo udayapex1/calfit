@@ -39,19 +39,21 @@ export class FeedService {
     return post;
   }
 
-  async like(me: string, postId: string, on: boolean) {
+  // Hype: a like with a level from 1 to 3. Holding the button raises it; the author hears about the first one.
+  async like(me: string, postId: string, on: boolean, level = 1) {
     const post = isUuid(postId)
       ? await this.prisma.post.findFirst({ where: { AND: [visiblePosts(me), { id: postId }] }, select: { authorId: true } })
       : null;
     if (!post) throw postNotFound();
     if (on) {
-      const added = await this.prisma.like.createMany({ data: [{ userId: me, postId }], skipDuplicates: true });
+      const added = await this.prisma.like.createMany({ data: [{ userId: me, postId, level }], skipDuplicates: true });
+      if (added.count === 0) await this.prisma.like.updateMany({ where: { userId: me, postId }, data: { level } });
       if (added.count === 1 && post.authorId !== me) await this.tellAuthor(me, post.authorId, postId);
     } else {
       await this.prisma.like.deleteMany({ where: { userId: me, postId } });
     }
     const likesCount = await this.prisma.like.count({ where: { postId, user: { status: 'ACTIVE' } } });
-    return { postId, likedByMe: on, likesCount };
+    return { postId, likedByMe: on, likesCount, myHype: on ? level : 0 };
   }
 
   // The photo goes with it.

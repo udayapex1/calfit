@@ -44,11 +44,28 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
   const { author, caption, photo, records, badge, likedByMe, likesCount, commentsCount } = post
   const open = alone ? undefined : () => router.push({ pathname: '/posts/[id]', params: { id: post.postId } })
   const name = post.isMine ? 'You' : (author.name ?? author.username ?? 'Someone')
-  const hype = (on: boolean) => {
+  const hype = (on: boolean, level = 1) => {
     if (like.isPending) return
-    if (on) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-    like.mutate({ postId: post.postId, on })
+    if (on) void Haptics.impactAsync(level > 1 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+    like.mutate({ postId: post.postId, on, level })
   }
+  // Hold for more: 2 after a moment, 3 a little later. A plain tap turns it on or off.
+  const held = useRef<{ level: number; timers: ReturnType<typeof setTimeout>[] }>({ level: 0, timers: [] })
+  const [charging, setCharging] = useState(0)
+  const pressIn = () => {
+    held.current.level = 1
+    const up = (n: number) => () => { held.current.level = n; setCharging(n); void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}) }
+    held.current.timers = [setTimeout(up(2), 400), setTimeout(up(3), 900)]
+  }
+  const pressOut = () => {
+    held.current.timers.forEach(clearTimeout)
+    const n = held.current.level
+    held.current.level = 0
+    setCharging(0)
+    if (n > 1) hype(true, n)
+    else if (n === 1) hype(!likedByMe)
+  }
+  const shownHype = charging || post.myHype
   // A second tap within 300 ms hypes the post; one tap opens it.
   const tapMedia = () => {
     const t = Date.now()
@@ -110,10 +127,12 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
       <View style={s.actions}>
         <Pressable
           accessibilityRole="button" accessibilityState={{ selected: likedByMe }} accessibilityLabel={`Hype. ${plural(likesCount, 'hype')}`} hitSlop={4}
-          onPress={() => hype(!likedByMe)} style={({ pressed }) => [s.pill, likedByMe && { backgroundColor: color.lav }, pressed && { opacity: 0.75 }]}
+          accessibilityHint="Hold to hype harder" onPressIn={pressIn} onPressOut={pressOut} onAccessibilityTap={() => hype(!likedByMe)}
+          style={({ pressed }) => [s.pill, (likedByMe || charging > 0) && { backgroundColor: color.lav }, pressed && { opacity: 0.75 }, charging > 0 && { transform: [{ scale: 1 + charging * 0.06 }] }]}
         >
           <Ic n="hype" s={21} />
           {likesCount > 0 && <T s={14} w={7}>{likesCount}</T>}
+          {shownHype > 1 && <T s={13} w={8} c={color.acc}>×{shownHype}</T>}
         </Pressable>
         {!alone && (
           <Pressable accessibilityRole="button" accessibilityLabel={commentsCount ? plural(commentsCount, 'comment') : 'Comment'} hitSlop={4} onPress={open} style={({ pressed }) => [s.pill, pressed && { opacity: 0.75 }]}>

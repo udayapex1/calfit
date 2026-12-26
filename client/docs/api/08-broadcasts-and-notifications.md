@@ -655,7 +655,7 @@ What may buzz the phone or arrive by email. Everything is on until it is switche
 
 | Switch | Covers |
 |---|---|
-| `pushFriends` | FOLLOW, FOLLOW_REQUEST, LIKE, COMMENT, CHEER, FRIEND_POST, BUDDY_INVITE, BUDDY_UPDATE, CHALLENGE_INVITE, CHALLENGE_UPDATE. From 22:00 to 08:00 IST these arrive without a sound or pop-up |
+| `pushFriends` | FOLLOW, FOLLOW_REQUEST, LIKE, COMMENT, CHEER, FRIEND_POST, BUDDY_INVITE, BUDDY_UPDATE, CHALLENGE_INVITE, CHALLENGE_UPDATE, CIRCLE_INVITE, CIRCLE_UPDATE, MESSAGE |
 | `pushGym` | BROADCAST, NEW_PLAN, JOIN_REQUEST (to owners), JOIN_APPROVED, LIFT_REVIEWED |
 | `pushFees` | FEE_REMINDER, PAYMENT_RECEIVED |
 | `pushReminders` | STREAK_REMINDER, BADGE_EARNED, BUDDY_REMINDER |
@@ -663,6 +663,9 @@ What may buzz the phone or arrive by email. Everything is on until it is switche
 | `emailGym` | Approved membership and pinned notices |
 | `emailFriends` | New followers and requests not yet seen in the app, in one email an evening; streak-together invites and challenges right away |
 | `emailStreaks` | "Your streak ends tonight", alone or together, once a streak is 7 days or longer |
+| `quietHours` | On by default: from 22:00 to 08:00 IST every push arrives without a sound or pop-up |
+
+Who may push is chosen separately with `GET` and `PUT /users/me/alerts`: `people` (those I follow) and `communities` (my gyms), each `{ "mode": "EVERYONE" \| "CHOSEN" \| "NONE", "chosen": [ids] }`. Muted ones still appear in the app.
 
 Likes of one post share one notification ("Aman and 4 others like your post") and push at most once an hour; comments on one post likewise push once an hour. Emails need `RESEND_API_KEY` and `EMAIL_FROM` on the server, and end with a link (`/email/stop/...`) that turns their switch off without signing in.
 
@@ -677,7 +680,8 @@ Likes of one post share one notification ("Aman and 4 others like your post") an
   "emailFees": true,
   "emailGym": true,
   "emailFriends": true,
-  "emailStreaks": true
+  "emailStreaks": true,
+  "quietHours": true
 }
 ```
 
@@ -704,7 +708,8 @@ Any of the switches. Errors: `VALIDATION_FAILED` (400) for an unknown field or a
   "emailFees": true,
   "emailGym": true,
   "emailFriends": true,
-  "emailStreaks": true
+  "emailStreaks": true,
+  "quietHours": true
 }
 ```
 

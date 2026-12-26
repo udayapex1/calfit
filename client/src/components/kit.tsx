@@ -88,6 +88,9 @@ const D = {
   share: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6',
   img: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M15.5 9.5h.01',
   send: 'M12 19V6M6 11.5L12 5.5l6 6',
+  flip: 'M4.5 9.5A8 8 0 0 1 19 8.5M19.5 4v4.5H15M19.5 14.5A8 8 0 0 1 5 15.5M4.5 20v-4.5H9',
+  trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
 } as const
 export type IconName = keyof typeof D
 export function Ic({ n, s = 26, c = color.ink, w }: { n: IconName; s?: number; c?: string; w?: number }) {

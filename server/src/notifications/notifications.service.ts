@@ -7,8 +7,8 @@ import type { NotificationType } from '../generated/prisma/client.js';
 import type { Letter } from '../email/email-template.js';
 import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { categoryOf, EMAIL_SWITCH, isQuiet, PUSH_SWITCH, SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
-import type { Settings } from './notification-policy.js';
+import { ALERTS, ALERTS_SELECT, canAlert, categoryOf, EMAIL_SWITCH, isQuiet, PUSH_SWITCH, SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
+import type { AlertPrefs, Settings } from './notification-policy.js';
 
 // In-app notifications, push through Expo when EXPO_ACCESS_TOKEN is set, and email for some (see EmailService).
 //
@@ -151,11 +151,13 @@ export class NotificationsService implements OnModuleDestroy {
 
   private async deliver(items: readonly NotificationInput[], accessToken: string | undefined, mail: boolean): Promise<void> {
     const userIds = [...new Set(items.map((item) => item.userId))];
-    const rows = await this.prisma.notificationSettings.findMany({ where: { userId: { in: userIds } }, select: { userId: true, ...SETTINGS_SELECT } });
-    const settings = new Map<string, Settings>(rows.map((row) => [row.userId, row]));
-    const allows = (item: NotificationInput, key: keyof Settings) => (settings.get(item.userId) ?? SETTINGS)[key];
+    const rows = await this.prisma.notificationSettings.findMany({ where: { userId: { in: userIds } }, select: { userId: true, ...SETTINGS_SELECT, ...ALERTS_SELECT } });
+    const settings = new Map<string, Settings & AlertPrefs>(rows.map((row) => [row.userId, row]));
+    const of = (item: NotificationInput) => settings.get(item.userId) ?? { ...SETTINGS, ...ALERTS };
+    const allows = (item: NotificationInput, key: keyof Settings) => of(item)[key];
+    const quiet = new Set(userIds.filter((id) => (settings.get(id) ?? SETTINGS).quietHours));
     await Promise.all([
-      accessToken ? this.send(items.filter((item) => allows(item, PUSH_SWITCH[categoryOf(item.type)])), accessToken) : undefined,
+      accessToken ? this.send(items.filter((item) => allows(item, PUSH_SWITCH[categoryOf(item.type)]) && canAlert(of(item), item)), accessToken, quiet) : undefined,
       mail ? this.email(items.filter((item) => item.email && allows(item, EMAIL_SWITCH[categoryOf(item.type)]))) : undefined,
     ]);
   }
@@ -174,7 +176,7 @@ export class NotificationsService implements OnModuleDestroy {
     );
   }
 
-  private async send(items: readonly NotificationInput[], accessToken: string): Promise<void> {
+  private async send(items: readonly NotificationInput[], accessToken: string, quietHours: ReadonlySet<string>): Promise<void> {
     if (items.length === 0) return;
     const devices = await this.prisma.deviceToken.findMany({
       where: { userId: { in: [...new Set(items.map((item) => item.userId))] } },
@@ -183,7 +185,7 @@ export class NotificationsService implements OnModuleDestroy {
     const now = new Date();
     const messages = items.flatMap((item) => {
       const category = categoryOf(item.type);
-      const quiet = isQuiet(category, now);
+      const quiet = isQuiet(now, quietHours.has(item.userId));
       return devices
         .filter((device) => device.userId === item.userId && EXPO_PUSH_TOKEN.test(device.token))
         .map((device) => ({

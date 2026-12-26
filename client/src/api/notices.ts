@@ -17,6 +17,8 @@ export const useDeleteBroadcast = (gymId: string, onDone: () => void) =>
 
 const inbox = ['me-notifications']
 export const useNotifications = () => usePages<AppNotification>(inbox, '/users/me/notifications')
+/** From the gym's owner and trainers (and later the CALFIT team): the bell. Everything else is activity in the inbox. */
+export const STAFF_TYPES = new Set(['BROADCAST', 'NEW_PLAN', 'LIFT_REVIEWED', 'JOIN_APPROVED', 'TRAINER_INVITE', 'TRIAL_ENDING'])
 export const useMarkRead = () => useWrite<string, { updated: boolean }>({ run: (id) => request(`/users/me/notifications/${id}/read`, { method: 'PATCH' }), refresh: [inbox], onFail: () => true })
 
 export const registerDevice = (token: string, platform: 'ios' | 'android') => request('/users/me/device-tokens', { method: 'POST', body: { token, platform, channels: true } })

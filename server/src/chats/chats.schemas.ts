@@ -9,8 +9,10 @@ export const sendSchema = z
   .strictObject({
     text: z.string().trim().min(1).max(1000).optional(),
     photo: uploadedPhotoSchema.optional(),
+    video: uploadedPhotoSchema.optional(), // up to 15 seconds, Homies chats only
   })
-  .refine((v) => !!v.text || !!v.photo, { message: 'Write something or add a photo' });
+  .refine((v) => !!v.text || !!v.photo || !!v.video, { message: 'Write something or add a photo' })
+  .refine((v) => !(v.photo && v.video), { message: 'Send a photo or a video, not both' });
 export type SendDto = z.infer<typeof sendSchema>;
 
 export const pageSchema = z.strictObject({

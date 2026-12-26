@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -6,8 +6,8 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { isUuid } from '../common/uuid.js';
 import { parseWith } from '../common/validation/parse-with.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
-import type { Settings } from './notification-policy.js';
+import { ALERTS, ALERTS_SELECT, SETTINGS, SETTINGS_SELECT } from './notification-policy.js';
+import type { AlertPrefs, Settings } from './notification-policy.js';
 import { EXPO_PUSH_TOKEN, NotificationsService } from './notifications.service.js';
 
 const deviceSchema = z.object({
@@ -18,6 +18,14 @@ const deviceSchema = z.object({
 const settingsSchema = z
   .strictObject(Object.fromEntries(Object.keys(SETTINGS).map((key) => [key, z.boolean().optional()])) as Record<keyof Settings, z.ZodOptional<z.ZodBoolean>>)
   .refine((s) => Object.values(s).some((v) => v !== undefined), 'Nothing to change');
+const choiceSchema = z.strictObject({ mode: z.enum(['EVERYONE', 'CHOSEN', 'NONE']), chosen: z.array(z.uuid()).max(500).default([]) });
+const alertsSchema = z
+  .strictObject({ people: choiceSchema.optional(), communities: choiceSchema.optional() })
+  .refine((a) => a.people || a.communities, 'Nothing to change');
+const alertsView = (p: AlertPrefs) => ({
+  people: { mode: p.alertPeople, chosen: p.alertPeopleIds },
+  communities: { mode: p.alertGyms, chosen: p.alertGymIds },
+});
 const listSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.uuid().optional(), // the id of the last item already shown
@@ -81,6 +89,27 @@ export class NotificationsController {
   setSettings(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<Settings> {
     const change = parseWith(settingsSchema, body);
     return this.prisma.notificationSettings.upsert({ where: { userId: user.id }, create: { userId: user.id, ...change }, update: change, select: SETTINGS_SELECT });
+  }
+
+  @Get('alerts')
+  @ApiOperation({
+    summary: 'Who may notify me',
+    description: 'people: those I follow; communities: my gyms. mode EVERYONE, CHOSEN (only the ids in chosen) or NONE. Muted ones still appear in the app.',
+  })
+  async alerts(@CurrentUser() user: AuthUser) {
+    return alertsView((await this.prisma.notificationSettings.findUnique({ where: { userId: user.id }, select: ALERTS_SELECT })) ?? ALERTS);
+  }
+
+  @Put('alerts')
+  @ApiOperation({ summary: 'Choose who may notify me' })
+  @ApiBody({ schema: { type: 'object', example: { people: { mode: 'CHOSEN', chosen: ['8b0c…'] }, communities: { mode: 'EVERYONE', chosen: [] } } } })
+  async setAlerts(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    const a = parseWith(alertsSchema, body);
+    const change = {
+      ...(a.people ? { alertPeople: a.people.mode, alertPeopleIds: [...new Set(a.people.chosen)] } : {}),
+      ...(a.communities ? { alertGyms: a.communities.mode, alertGymIds: [...new Set(a.communities.chosen)] } : {}),
+    };
+    return alertsView(await this.prisma.notificationSettings.upsert({ where: { userId: user.id }, create: { userId: user.id, ...change }, update: change, select: ALERTS_SELECT }));
   }
 
   @Post('device-tokens')

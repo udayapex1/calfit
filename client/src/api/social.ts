@@ -49,15 +49,15 @@ function patch(postId: string, change: (p: FeedPost) => FeedPost | null) {
   queryClient.setQueriesData<Pages>({ queryKey: ['feed'] }, (d) => patchPost(d, postId, change))
   queryClient.setQueryData<FeedPost>(postKey(postId), (p) => (p && change(p)) ?? undefined)
 }
-/** The heart changes at once and is put right when the answer differs. */
+/** Hype changes at once and is put right when the answer differs. `level`: 1 to 3, from holding the button. */
 export const useLike = () =>
-  useWrite<{ postId: string; on: boolean }, Liked>({
-    run: async ({ postId, on }) => {
+  useWrite<{ postId: string; on: boolean; level?: number }, Liked>({
+    run: async ({ postId, on, level = 1 }) => {
       await Promise.all([['feed'], postKey(postId)].map((queryKey) => queryClient.cancelQueries({ queryKey }))) // an older answer must not undo the tap
-      patch(postId, (p) => (p.likedByMe === on ? p : { ...p, likedByMe: on, likesCount: Math.max(0, p.likesCount + (on ? 1 : -1)) }))
-      return request(`/posts/${postId}/like`, { method: on ? 'PUT' : 'DELETE' })
+      patch(postId, (p) => ({ ...p, likedByMe: on, myHype: on ? level : 0, likesCount: Math.max(0, p.likesCount + (on === p.likedByMe ? 0 : on ? 1 : -1)) }))
+      return request(`/posts/${postId}/like`, on ? { method: 'PUT', body: { level } } : { method: 'DELETE' })
     },
-    onDone: (r) => patch(r.postId, (p) => ({ ...p, likedByMe: r.likedByMe, likesCount: r.likesCount })),
+    onDone: (r) => patch(r.postId, (p) => ({ ...p, likedByMe: r.likedByMe, likesCount: r.likesCount, myHype: r.myHype })),
     onFail: () => { for (const key of ['feed', 'post']) void queryClient.invalidateQueries({ queryKey: [key] }) },
   })
 export const useDeletePost = (onDone: () => void) =>

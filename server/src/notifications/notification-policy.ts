@@ -36,6 +36,7 @@ export const SETTINGS = {
   emailGym: true,
   emailFriends: true,
   emailStreaks: true,
+  quietHours: true,
 };
 export type Settings = typeof SETTINGS;
 export const SETTINGS_SELECT = {
@@ -47,6 +48,7 @@ export const SETTINGS_SELECT = {
   emailGym: true,
   emailFriends: true,
   emailStreaks: true,
+  quietHours: true,
 } as const;
 
 export const PUSH_SWITCH = { friends: 'pushFriends', gym: 'pushGym', fees: 'pushFees', reminders: 'pushReminders' } as const;
@@ -54,9 +56,23 @@ export const EMAIL_SWITCH = { friends: 'emailFriends', gym: 'emailGym', fees: 'e
 
 const QUIET_FROM = 22 * 60;
 const QUIET_UNTIL = 8 * 60;
-// At night, news about friends waits in the notification list of the phone: no sound and no pop-up.
-export function isQuiet(category: Category, now: Date): boolean {
-  if (category !== 'friends') return false;
+// With quiet hours on (the default), pushes at night wait in the notification list of the phone: no sound and no pop-up.
+export function isQuiet(now: Date, on = true): boolean {
+  if (!on) return false;
   const minutes = istMinutes(now);
   return minutes >= QUIET_FROM || minutes < QUIET_UNTIL;
+}
+
+// Who may push to a person. Gym notices count as from the gym; friend news, pokes and messages as from the person
+// who caused them (data.userId). Everything still appears in the app; this only stops the push.
+export type AlertMode = 'EVERYONE' | 'CHOSEN' | 'NONE';
+export interface AlertPrefs { alertPeople: AlertMode; alertPeopleIds: string[]; alertGyms: AlertMode; alertGymIds: string[] }
+export const ALERTS: AlertPrefs = { alertPeople: 'EVERYONE', alertPeopleIds: [], alertGyms: 'EVERYONE', alertGymIds: [] };
+export const ALERTS_SELECT = { alertPeople: true, alertPeopleIds: true, alertGyms: true, alertGymIds: true } as const;
+const allows = (mode: AlertMode, chosen: readonly string[], id: string) => mode === 'EVERYONE' || (mode === 'CHOSEN' && chosen.includes(id));
+export function canAlert(prefs: AlertPrefs, item: { userId: string; type: NotificationType; gymId?: string; data?: Record<string, string> }): boolean {
+  if (item.type === 'BROADCAST' && item.gymId) return allows(prefs.alertGyms, prefs.alertGymIds, item.gymId);
+  const from = item.data?.userId;
+  if (from && from !== item.userId && (categoryOf(item.type) === 'friends' || item.type === 'CIRCLE_POKE')) return allows(prefs.alertPeople, prefs.alertPeopleIds, from);
+  return true;
 }
