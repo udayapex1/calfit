@@ -37,6 +37,7 @@ const config: ExpoConfig = {
   },
   web: { bundler: 'metro', output: 'single' },
   plugins: [
+    './plugins/with-local-expo-repos.js',
     'expo-router',
     'expo-font',
     'expo-secure-store',
