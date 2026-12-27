@@ -155,7 +155,7 @@ export default function Camera() {
             <Arc cx={44} cy={44} r={40} fill="none" stroke={color.lav} strokeWidth={6} strokeLinecap="round" strokeDasharray={`${LEN} ${LEN}`}
               strokeDashoffset={arc.interpolate({ inputRange: [0, 1], outputRange: [LEN, 0] })} transform="rotate(-90 44 44)" />
           </Svg>
-          <View style={sec < 0 ? s.dot : s.stop} />
+          <View style={sec < 0 ? s.dot : [s.stop, { backgroundColor: color.lav }]} />
         </Pressable>
         {sec < 0 && <Ib n="img" t="Choose from gallery" c={color.onInk} style={s.gallery} on={() => void gallery()} />}
       </View>
@@ -171,6 +171,6 @@ const s = StyleSheet.create({
   shadow: { textShadowColor: '#0008', textShadowRadius: 6 },
   shutter: { width: 88, height: 88, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#fff' },
-  stop: { width: 34, height: 34, borderRadius: 10, backgroundColor: color.lav },
+  stop: { width: 34, height: 34, borderRadius: 10 },
   gallery: { position: 'absolute', right: 34, bottom: 22 },
 })

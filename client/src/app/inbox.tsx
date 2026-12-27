@@ -71,12 +71,12 @@ function ChatRow({ chat }: { chat: ChatSummary }) {
         <T s={14} c={chat.unread ? color.ink : color.mute} w={chat.unread ? 7 : 5} numberOfLines={1}>{sub}{chat.last ? ` · ${ago(chat.last.at)}` : ''}</T>
       </View>
       {streak > 0 && <Pill><View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Nd n={streak} /><Db s={14} /></View></Pill>}
-      {chat.unread > 0 && <View accessibilityElementsHidden style={s.dot} />}
+      {chat.unread > 0 && <View accessibilityElementsHidden style={[s.dot, { backgroundColor: color.acc }]} />}
     </Press>
   )
 }
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 8, borderRadius: 18 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.acc },
+  dot: { width: 10, height: 10, borderRadius: 5 },
 })

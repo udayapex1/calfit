@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Award, Compass, Eye, Bell, BellOff, Building2, Dumbbell, MapPin, MessageCircle, Smartphone, Trophy, UserPen, Wallet } from 'lucide-react-native'
+import { Award, Compass, Eye, Bell, BellOff, Building2, Dumbbell, MapPin, MessageCircle, Palette, Smartphone, Trophy, UserPen, Wallet } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -10,9 +10,11 @@ import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { Avatar, Button, Card, Row, RowIcon, Section, Tag } from '@/components/ui'
 import { formatPhone } from '@/lib/format'
+import { useAccent } from '@/state/accent'
 import { ROLE_NAME, useCurrent } from '@/state/current'
 import { toast } from '@/state/toast'
 import { color } from '@/theme'
+import { ACCENTS } from '@/theme/accent'
 
 import { DeleteAccountButton } from './DeleteAccount'
 import { SignOutButton } from './SignOutButton'
@@ -23,6 +25,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
   const current = useCurrent()
   const member = current?.role === 'MEMBER'
   const { push } = usePushState()
+  const accent = useAccent((s) => s.id)
   const [consent, setConsent] = useState(false)
   const save = useWhatsappConsent(current?.gymId ?? '', (on) => { setConsent(false); toast(on ? 'WhatsApp reminders are on' : 'WhatsApp reminders are off') })
   if (!me) return null
@@ -47,6 +50,7 @@ export function AccountScreen({ back }: { back?: boolean }) {
         {member && <Row left={<RowIcon icon={Trophy} />} title="Aura boards" sub="City, strength and volume boards, and your body weight" onPress={() => router.push('/aura-settings')} />}
         <Row left={<RowIcon icon={Eye} />} title="What you share" sub="Activity, check-ins, search and blocked people" onPress={() => router.push('/sharing')} />
         <Row left={<RowIcon icon={push === 'on' ? Bell : BellOff} />} title="Notifications" sub={push === 'on' ? 'On your phone and by email' : push ? PUSH_TEXT[push] : undefined} onPress={() => router.push('/notification-settings')} />
+        <Row left={<RowIcon icon={Palette} />} title="Appearance" sub={ACCENTS[accent].name} onPress={() => router.push('/appearance')} />
       </Section>
       {member && (
         <Section title={current.gymName}>

@@ -159,16 +159,16 @@ function Strip({ chat, me }: { chat: ChatSummary; me?: string }) {
     return <Day n={pair.current} what="day streak together" sub={sub} onPress={() => router.push('/buddies')} />
   }
   if (buddies.data.incoming.some((i) => i.person.userId === other.userId)) {
-    return <View style={s.strip}><T w={7} style={{ flex: 1 }}>{name} wants a streak with you</T><Btn h t="Answer" on={() => router.push('/buddies')} /></View>
+    return <View style={[s.strip, { backgroundColor: color.soft }]}><T w={7} style={{ flex: 1 }}>{name} wants a streak with you</T><Btn h t="Answer" on={() => router.push('/buddies')} /></View>
   }
-  if (buddies.data.outgoing.some((i) => i.person.userId === other.userId)) return <View style={s.strip}><T c={color.mute}>Streak invite sent</T></View>
+  if (buddies.data.outgoing.some((i) => i.person.userId === other.userId)) return <View style={[s.strip, { backgroundColor: color.soft }]}><T c={color.mute}>Streak invite sent</T></View>
   if (!me) return null
-  return <View style={s.strip}><T w={7} style={{ flex: 1 }}>Start a streak with {name}</T><Btn h t="Invite" disabled={invite.isPending} on={() => invite.mutate(other.userId)} /></View>
+  return <View style={[s.strip, { backgroundColor: color.soft }]}><T w={7} style={{ flex: 1 }}>Start a streak with {name}</T><Btn h t="Invite" disabled={invite.isPending} on={() => invite.mutate(other.userId)} /></View>
 }
 
 function Day({ n, what, sub, onPress }: { n: number; what: string; sub: string; onPress: () => void }) {
   return (
-    <Press small={0.98} onPress={onPress} style={s.strip} accessibilityLabel={`${n} ${what}. ${sub}`}>
+    <Press small={0.98} onPress={onPress} style={[s.strip, { backgroundColor: color.soft }]} accessibilityLabel={`${n} ${what}. ${sub}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><T s={30} w={8}>{n}</T><Db s={26} /></View>
       <View style={{ flex: 1 }}><T w={7}>{what}</T><T s={14} c={color.mute}>{sub}</T></View>
     </Press>
@@ -250,7 +250,7 @@ function Bar({ chatId, homies, placeholder, onSent, bottom }: { chatId: string; 
         maxLength={1000}
         multiline
         maxFontSizeMultiplier={1.5}
-        style={s.field}
+        style={[s.field, { backgroundColor: color.soft }]}
       />
       <Ib n="send" t="Send" c={text.trim() ? color.acc : color.mute} on={say} />
     </View>
@@ -261,7 +261,7 @@ const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.app },
   head: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 8 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, minHeight: 44 },
-  strip: { marginHorizontal: 16, marginBottom: 6, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24, backgroundColor: color.soft, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  strip: { marginHorizontal: 16, marginBottom: 6, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 12 },
   list: { flexGrow: 1, justifyContent: 'flex-end', gap: 6, paddingHorizontal: 16, paddingVertical: 12 },
   older: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10 },
   bubble: { maxWidth: '78%', borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10 },
@@ -270,5 +270,5 @@ const s = StyleSheet.create({
   outline: { borderWidth: 1, borderColor: color.line },
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingLeft: 6, paddingRight: 6, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, backgroundColor: color.app },
   busy: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  field: { flex: 1, minHeight: 44, maxHeight: 120, fontFamily: font.medium, fontSize: 16, color: color.ink, backgroundColor: color.soft, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 },
+  field: { flex: 1, minHeight: 44, maxHeight: 120, fontFamily: font.medium, fontSize: 16, color: color.ink, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 },
 })

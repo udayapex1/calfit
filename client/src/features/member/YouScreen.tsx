@@ -39,7 +39,7 @@ export function YouScreen() {
     <Flip
       size={96}
       a={<Avatar name={me.name} url={me.avatarUrl} size={88} />}
-      b={<View style={s.coin}><T s={34} w={8}>{cur}</T><Db s={24} c={color.ink} /></View>}
+      b={<View style={[s.coin, { backgroundColor: color.lav }]}><T s={34} w={8}>{cur}</T><Db s={24} c={color.ink} /></View>}
     />
   )
   return (
@@ -52,7 +52,7 @@ export function YouScreen() {
           <T s={18} w={7} style={{ flex: 1 }} numberOfLines={1}>@{me.username}</T>
           <Ib n="cog" t="Account and settings" on={() => router.push('/account')} />
         </View>
-        <View style={s.banner}><Mark s={210} a="#A68BF5" b={color.app} style={{ position: 'absolute', right: -24, top: -50 }} /></View>
+        <View style={[s.banner, { backgroundColor: color.lav }]}><Mark s={210} a={color.violet} b={color.app} style={{ position: 'absolute', right: -24, top: -50 }} /></View>
         <View style={{ alignItems: 'center', marginTop: -50 }}>
           <Press accessibilityLabel={`${me.name ?? 'You'}, ${cur} day streak. Edit your profile`} onPress={() => router.push('/edit-profile')} style={s.coinWrap}>{coin}</Press>
           <T s={26} w={7} style={{ marginTop: 10 }} center>{me.name}</T>
@@ -141,9 +141,9 @@ function Tile({ p, s: size }: { p: FeedPost; s: number }) {
 
 const s = StyleSheet.create({
   top: { height: 52, flexDirection: 'row', alignItems: 'center', marginRight: -8 },
-  banner: { height: 92, borderRadius: 28, backgroundColor: color.lav, overflow: 'hidden' },
+  banner: { height: 92, borderRadius: 28, overflow: 'hidden' },
   coinWrap: { borderRadius: 60, backgroundColor: color.app, padding: 2 },
-  coin: { width: 88, height: 88, borderRadius: 44, backgroundColor: color.lav, alignItems: 'center', justifyContent: 'center' },
+  coin: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row' },
   stat: { flex: 1, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
   record: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 82 },

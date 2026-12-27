@@ -24,7 +24,7 @@ export function BarChart({ data, height = 128, summary }: { data: BarDatum[]; he
           return (
             <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={d.detail} accessibilityState={{ selected: picked === d.key }} onPress={() => setPicked(picked === d.key ? null : d.key)} style={[s.column, { height: height + 44 }]}>
               <Text v="tiny" num numberOfLines={1} allowFontScaling={false}>{d.shown}</Text>
-              <View style={[s.bar, { height: Math.max(3, (Math.max(0, d.value) / max) * height) }, last && { backgroundColor: color.ink }, picked === d.key && s.picked]} />
+              <View style={[s.bar, { backgroundColor: color.violet, height: Math.max(3, (Math.max(0, d.value) / max) * height) }, last && { backgroundColor: color.ink }, picked === d.key && { backgroundColor: color.focus }]} />
               <Text v="tiny" c={last ? color.ink : color.mute} allowFontScaling={false}>{d.label}</Text>
             </Pressable>
           )
@@ -37,6 +37,5 @@ export function BarChart({ data, height = 128, summary }: { data: BarDatum[]; he
 const s = StyleSheet.create({
   plot: { flexDirection: 'row', alignItems: 'flex-end' },
   column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 5 },
-  bar: { width: '58%', maxWidth: 34, backgroundColor: color.violet, borderTopLeftRadius: 8, borderTopRightRadius: 8 },
-  picked: { backgroundColor: color.focus },
+  bar: { width: '58%', maxWidth: 34, borderTopLeftRadius: 8, borderTopRightRadius: 8 },
 })

@@ -92,7 +92,7 @@ export function Intro({ waiting, onShown, onDone }: Props) {
   })
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, s.screen, screen]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color.page }, screen]}>
       {/* A tap skips ahead, for someone in a hurry at the front desk. */}
       <Pressable accessible accessibilityRole="image" accessibilityLabel="CALFIT" style={[StyleSheet.absoluteFill, s.centre]} onPress={() => { cancelAnimation(t); t.value = END; setPlayed(true) }}>
         <View style={[s.row, { opacity: width ? 1 : 0 }]} onLayout={(e) => { setWidth(e.nativeEvent.layout.width); onShown() }}>
@@ -124,7 +124,6 @@ function Letter({ letter, index, t }: { letter: string; index: number; t: Shared
 }
 
 const s = StyleSheet.create({
-  screen: { backgroundColor: color.page },
   centre: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: FONT * 0.28 },
   mark: { width: MARK, height: MARK, transformOrigin: `${CX}% ${CY}%` },

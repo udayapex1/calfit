@@ -1,25 +1,24 @@
 import { Platform, type TextStyle } from 'react-native'
 
-/** Every colour of the app. Lavender and off-white, from the new CALFIT design; the pastels stay for status. */
+import { savedAccent, tonesOf } from './accent'
+
+/**
+ * Every colour of the app. The accent tones (lav, pale, soft, acc, violet, focus, page) are the person's choice from
+ * Settings › Appearance, read before the first screen draws; lavender unless they chose another. `setAccent` swaps
+ * them in place and redraws the app. Everything else, the pastels for status included, never changes.
+ */
 export const color = {
   ink: '#1B1826',
   app: '#FBF9F5',
-  page: '#F0EBF8',
   white: '#FFFFFF',
-  lav: '#B7A0FB',
-  /** Pale lavender: avatars without a photo, pills, the PR tile. */
-  pale: '#D9CCFD',
-  /** Soft lavender: quiet buttons, fields, the segmented control. */
-  soft: '#F0EBF8',
-  /** Lavender text and icons on light surfaces. Lavender itself is too light for text. */
-  acc: '#6A48DD',
+  /** Accent tones. `lav`: the main fill. `pale`: avatars without a photo, pills, the PR tile. `soft`: quiet buttons,
+   * fields, the segmented control. `acc`: text and icons on light surfaces, as `lav` is too light for text. */
+  ...tonesOf(savedAccent()),
   sun: '#FFBD59',
   sky: '#A9CAFF',
   rose: '#FFA8F5',
   lemon: '#FFE24A',
   mint: '#B5EBC3',
-  violet: '#9A7CF5',
-  focus: '#6A48DD',
   /** Secondary text on white and on the app background. On pastels use `inkSoft`. */
   mute: '#6B6678',
   /** Secondary text on Ink. */
@@ -41,7 +40,7 @@ export const color = {
 
 export type Tone = 'white' | 'ink' | 'lav' | 'sun' | 'sky' | 'rose' | 'lemon' | 'mint' | 'app' | 'danger'
 export const toneColor: Record<Tone, string> = {
-  white: color.white, ink: color.ink, lav: color.lav, sun: color.sun, sky: color.sky, rose: color.rose, lemon: color.lemon, mint: color.mint, app: color.app, danger: color.dangerWash,
+  white: color.white, ink: color.ink, get lav() { return color.lav }, sun: color.sun, sky: color.sky, rose: color.rose, lemon: color.lemon, mint: color.mint, app: color.app, danger: color.dangerWash,
 }
 
 export const radius = { field: 18, card: 24, section: 36, pill: 999 } as const

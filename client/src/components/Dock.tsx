@@ -81,7 +81,7 @@ function Centre({ press }: { press: () => void }) {
       style={s.centre}
     >
       <Animated.View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', transform: [{ scale: v }] }}>
-        <View style={s.disc}><Mark s={27} a={color.ink} b={color.white} /></View>
+        <View style={[s.disc, { backgroundColor: color.lav }]}><Mark s={27} a={color.ink} b={color.white} /></View>
         <Svg width={60} height={60} style={StyleSheet.absoluteFill}>
           <Circle cx={30} cy={30} r={28} fill="none" stroke={color.line} strokeWidth={3} />
           <Arc cx={30} cy={30} r={28} fill="none" stroke={color.lav} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${LEN} ${LEN}`} strokeDashoffset={a.interpolate({ inputRange: [0, 1], outputRange: [LEN, 0] })} transform="rotate(-90 30 30)" />
@@ -117,7 +117,7 @@ function Dock({ state, emitter, navigateToTab }: BottomTabBarProps) {
         <View style={[s.side, { borderTopRightRadius: 30, borderBottomRightRadius: 30 }]} />
       </View>
       {DOCK_TABS.map(([n, t]) => (n === 'circle' ? <View key={n} style={{ width: 96 }} /> : <Item key={n} n={n} t={t} on={now === n} press={press(n)} />))}
-      <Animated.View pointerEvents="none" style={[s.hop, { opacity: o, transform: [{ translateX: x }, { translateY: y.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -52, -70, -52, 0] }) }] }]} />
+      <Animated.View pointerEvents="none" style={[s.hop, { backgroundColor: color.violet, opacity: o, transform: [{ translateX: x }, { translateY: y.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -52, -70, -52, 0] }) }] }]} />
       <Centre press={press('circle')} />
     </View>
   )
@@ -128,7 +128,7 @@ const s = StyleSheet.create({
   side: { flex: 1, backgroundColor: color.ink },
   item: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: -3, right: -5, width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: color.ink },
-  hop: { position: 'absolute', left: -4, top: 40, width: 9, height: 9, borderRadius: 5, backgroundColor: '#9B7FF5' },
+  hop: { position: 'absolute', left: -4, top: 40, width: 9, height: 9, borderRadius: 5 },
   centre: { position: 'absolute', top: -31, left: '50%', marginLeft: -30, width: 60, height: 60 },
-  disc: { width: 50, height: 50, borderRadius: 25, backgroundColor: color.lav, alignItems: 'center', justifyContent: 'center' },
+  disc: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
 })

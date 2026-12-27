@@ -117,13 +117,13 @@ export const Mark = ({ s: size, a, b, style }: { s: number; a: string; b: string
 const PLATES = [[7, 10.5, 10, 3, 1], [4.7, 4.8, 4, 14.4, 1.7], [15.3, 4.8, 4, 14.4, 1.7], [0.9, 7.7, 3, 8.6, 1.4], [20.1, 7.7, 3, 8.6, 1.4]] as const
 /** The streak mark: a glowing dumbbell beside every streak number. */
 export function Db({ s: size = 16, c, dark }: { s?: number; c?: string; dark?: boolean }) {
-  const fill = c ?? (dark ? (size < 20 ? color.lav : '#8F6BFF') : color.acc)
+  const fill = c ?? (dark ? (size < 20 ? color.lav : color.violet) : color.acc)
   const bar = (p: object) => PLATES.map(([x, y, width, height, rx], i) => <Rect key={i} x={x} y={y} width={width} height={height} rx={rx} {...p} />)
   return (
     <Svg width={size} height={size} viewBox="-4 -4 32 32">
       <G transform="rotate(-32 12 12)">
-        {size >= 20 && bar({ stroke: '#9B7FF5', strokeOpacity: 0.28, strokeWidth: 7, fill: 'none' })}
-        {bar({ stroke: dark ? '#F3EDFF' : '#C9B6FF', strokeWidth: size < 20 ? 1.2 : 3, fill: 'none' })}
+        {size >= 20 && bar({ stroke: color.violet, strokeOpacity: 0.28, strokeWidth: 7, fill: 'none' })}
+        {bar({ stroke: dark ? color.soft : color.pale, strokeWidth: size < 20 ? 1.2 : 3, fill: 'none' })}
         {bar({ fill })}
       </G>
     </Svg>
@@ -149,7 +149,10 @@ export function Ring({ name, url, part = 0, fresh, s: size = 66 }: { name: strin
 }
 
 // ---- controls
-const BTN = { lav: [color.lav, color.ink], soft: [color.soft, color.ink], ink: [color.ink, color.onInk], clear: ['transparent', color.ink] } as const
+// Getters: the accent can change while the app runs.
+const BTN: Record<'lav' | 'soft' | 'ink' | 'clear', readonly [string, string]> = {
+  get lav() { return [color.lav, color.ink] as const }, get soft() { return [color.soft, color.ink] as const }, ink: [color.ink, color.onInk], clear: ['transparent', color.ink],
+}
 /** The round button of the new look. `h`: the short one. */
 export function Btn({ t, on, k = 'lav', h, style, disabled }: { t: string; on: () => void; k?: keyof typeof BTN; h?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
   const [bg, fg] = BTN[k]
@@ -165,7 +168,7 @@ export function Seg<V extends string | number>({ o, v, on, label }: { o: [V, str
   const [w, setW] = useState(0), i = Math.max(0, o.findIndex((x) => x[0] === v)), x = useAV(i), cell = (w - 6) / o.length
   useEffect(() => { spring(x, i, 6).start() }, [i, x])
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={s.seg}>
+    <View accessibilityRole="tablist" accessibilityLabel={label} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[s.seg, { backgroundColor: color.soft }]}>
       {w > 0 && <Animated.View style={[s.segOn, { width: cell, transform: [{ translateX: Animated.multiply(x, cell) }] }]} />}
       {o.map(([k, t]) => (
         <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === v }} onPress={() => on(k)} style={s.segCell}>
@@ -217,7 +220,7 @@ export function Medal({ b, p, size = 94 }: { b: number; p: number; size?: number
 const s = StyleSheet.create({
   ib: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 9, right: 8, width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: color.app },
-  seg: { flexDirection: 'row', backgroundColor: color.soft, borderRadius: 99, padding: 3 },
+  seg: { flexDirection: 'row', borderRadius: 99, padding: 3 },
   segOn: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 99, backgroundColor: color.app },
   segCell: { flex: 1, height: 34, alignItems: 'center', justifyContent: 'center' },
   title: { height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 },

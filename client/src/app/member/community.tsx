@@ -91,7 +91,7 @@ function Wall({ gymId, page, chat, loading, focused }: { gymId: string; page: No
   const send = () => { const t = text.trim(); if (t && !say.isPending) say.mutate(t) }
   return <>
     {page.notice && (
-      <Press small={0.98} onPress={() => router.push('/notices')} style={s.notice} accessibilityLabel={`Notice: ${page.notice.title}`}>
+      <Press small={0.98} onPress={() => router.push('/notices')} style={[s.notice, { backgroundColor: color.lav }]} accessibilityLabel={`Notice: ${page.notice.title}`}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ic n="pin" s={18} /><T s={13} w={7}>From {page.gym.name} · {ago(page.notice.at)}</T></View>
         <T s={19} w={8}>{page.notice.title}</T>
         <T numberOfLines={3}>{page.notice.body}</T>
@@ -101,7 +101,7 @@ function Wall({ gymId, page, chat, loading, focused }: { gymId: string; page: No
       ? (
         <View style={s.write}>
           <TextInput value={text} onChangeText={setText} placeholder="Message everyone" placeholderTextColor={color.mute} accessibilityLabel="Message everyone in the gym"
-            maxLength={1000} multiline maxFontSizeMultiplier={1.5} style={s.field} />
+            maxLength={1000} multiline maxFontSizeMultiplier={1.5} style={[s.field, { backgroundColor: color.soft }]} />
           <Ib n="send" t="Send" c={text.trim() ? color.acc : color.mute} on={send} />
         </View>
       )
@@ -177,7 +177,7 @@ export function ChallengeCard({ c, dark }: { c: GroupChallenge; dark?: boolean }
           <Duo people={c.board.map((b) => b.person)} size={32} />
           <T s={14} c={dim}>{c.memberCount} in</T>
         </View>
-        <View style={s.chip}><T s={14} w={7}>{c.joined ? 'Joined' : 'View'}</T></View>
+        <View style={[s.chip, { backgroundColor: color.lav }]}><T s={14} w={7}>{c.joined ? 'Joined' : 'View'}</T></View>
       </View>
     </Press>
   )
@@ -209,13 +209,13 @@ function Members({ items }: { items: CommunityMember[] }) {
 
 const s = StyleSheet.create({
   mutuals: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
-  notice: { borderRadius: 26, padding: 20, backgroundColor: color.lav, gap: 6 },
+  notice: { borderRadius: 26, padding: 20, gap: 6 },
   write: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  field: { flex: 1, minHeight: 44, maxHeight: 120, fontFamily: font.medium, fontSize: 16, color: color.ink, backgroundColor: color.soft, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 },
+  field: { flex: 1, minHeight: 44, maxHeight: 120, fontFamily: font.medium, fontSize: 16, color: color.ink, borderRadius: 22, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11 },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   bubble: { borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10 },
   card: { borderRadius: 28, padding: 20 },
   dial: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
-  chip: { backgroundColor: color.lav, borderRadius: 99, paddingHorizontal: 14, paddingVertical: 6 },
+  chip: { borderRadius: 99, paddingHorizontal: 14, paddingVertical: 6 },
   member: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 },
 })

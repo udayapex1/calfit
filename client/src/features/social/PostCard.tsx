@@ -90,7 +90,7 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
       </View>
 
       {textOnly
-        ? <Pressable disabled={!open} onPress={open} style={s.words}><T s={21} w={8} style={{ lineHeight: 27 }} numberOfLines={alone ? undefined : 10}>{caption}</T></Pressable>
+        ? <Pressable disabled={!open} onPress={open} style={[s.words, { backgroundColor: color.soft }]}><T s={21} w={8} style={{ lineHeight: 27 }} numberOfLines={alone ? undefined : 10}>{caption}</T></Pressable>
         : <>
             {photo && (
               <Pressable accessibilityRole="image" accessibilityLabel={`Photo by ${name === 'You' ? 'you' : name}. Tap twice to hype`} onPress={() => { tapMedia(); if (open) setTimeout(() => { if (last.current) { last.current = 0; open() } }, 310) }} style={s.media}>
@@ -98,7 +98,7 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
               </Pressable>
             )}
             {records.map((r) => (
-              <View key={r.exercise} style={[s.media, s.pr]}>
+              <View key={r.exercise} style={[s.media, s.pr, { backgroundColor: color.pale }]}>
                 <RecordDisc r={r} size={132} />
                 <View style={{ flex: 1 }}>
                   <T s={24} w={8} numberOfLines={2}>{r.name}</T>
@@ -117,7 +117,7 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
               </View>
             )}
             {post.kind === 'CHECK_IN' && (
-              <View style={[s.media, s.checkIn]}>
+              <View style={[s.media, s.checkIn, { backgroundColor: color.soft }]}>
                 <Ic n="pin" c={color.acc} s={30} />
                 <T s={21} w={8} style={{ flex: 1 }} numberOfLines={2}>{post.gymName ?? 'At the gym'}</T>
               </View>
@@ -129,14 +129,14 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
         <Pressable
           accessibilityRole="button" accessibilityState={{ selected: likedByMe }} accessibilityLabel={`Hype. ${plural(likesCount, 'hype')}`} hitSlop={4}
           accessibilityHint="Hold to hype harder" onPressIn={pressIn} onPressOut={pressOut} onAccessibilityTap={() => hype(!likedByMe)}
-          style={({ pressed }) => [s.pill, (likedByMe || charging > 0) && { backgroundColor: color.lav }, pressed && { opacity: 0.75 }, charging > 0 && { transform: [{ scale: 1 + charging * 0.06 }] }]}
+          style={({ pressed }) => [s.pill, { backgroundColor: color.soft }, (likedByMe || charging > 0) && { backgroundColor: color.lav }, pressed && { opacity: 0.75 }, charging > 0 && { transform: [{ scale: 1 + charging * 0.06 }] }]}
         >
           <Ic n="hype" s={21} />
           {likesCount > 0 && <T s={14} w={7}>{likesCount}</T>}
           {shownHype > 1 && <T s={13} w={8} c={color.acc}>×{shownHype}</T>}
         </Pressable>
         {!alone && (
-          <Pressable accessibilityRole="button" accessibilityLabel={commentsCount ? plural(commentsCount, 'comment') : 'Comment'} hitSlop={4} onPress={open} style={({ pressed }) => [s.pill, pressed && { opacity: 0.75 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={commentsCount ? plural(commentsCount, 'comment') : 'Comment'} hitSlop={4} onPress={open} style={({ pressed }) => [s.pill, { backgroundColor: color.soft }, pressed && { opacity: 0.75 }]}>
             <Ic n="msg" s={21} />
             {commentsCount > 0 && <T s={14} w={7}>{commentsCount}</T>}
           </Pressable>
@@ -162,11 +162,11 @@ function Dots({ n }: { n: number }) {
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  words: { borderRadius: 26, padding: 20, backgroundColor: color.soft },
+  words: { borderRadius: 26, padding: 20 },
   media: { borderRadius: 26, overflow: 'hidden' },
-  pr: { height: 156, flexDirection: 'row', alignItems: 'center', gap: 18, paddingLeft: 14, paddingRight: 16, backgroundColor: color.pale },
+  pr: { height: 156, flexDirection: 'row', alignItems: 'center', gap: 18, paddingLeft: 14, paddingRight: 16 },
   streak: { height: 156, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, backgroundColor: color.ink },
-  checkIn: { minHeight: 96, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 22, backgroundColor: color.soft },
+  checkIn: { minHeight: 96, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 22 },
   actions: { flexDirection: 'row', gap: 8 },
-  pill: { height: 36, borderRadius: 99, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: color.soft },
+  pill: { height: 36, borderRadius: 99, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 7 },
 })

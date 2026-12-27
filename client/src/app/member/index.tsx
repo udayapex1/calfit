@@ -101,7 +101,7 @@ function Faces() {
           <T s={13}>{mine ? 'Your story' : 'You'}</T>
         </Pressable>
         {adult && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={8} onPress={() => router.push({ pathname: '/camera', params: { to: 'story' } })} style={s.add}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Add to your story" hitSlop={8} onPress={() => router.push({ pathname: '/camera', params: { to: 'story' } })} style={[s.add, { backgroundColor: color.acc }]}>
             <Ic n="plus" s={14} c={color.onInk} w={2.6} />
           </Pressable>
         )}
@@ -114,7 +114,7 @@ function Faces() {
         </Pressable>
       ))}
       <Pressable accessibilityRole="button" accessibilityLabel="Invite a friend to a streak together" onPress={() => router.push('/buddies')} style={s.face}>
-        <View style={s.invite}><Ic n="com" c={color.acc} /></View>
+        <View style={[s.invite, { backgroundColor: color.soft }]}><Ic n="com" c={color.acc} /></View>
         <T s={13}>Invite</T>
       </Pressable>
       {following.items.filter((p) => !withStory.has(p.userId)).map((p) => (
@@ -197,8 +197,8 @@ const s = StyleSheet.create({
   head: { height: 52, flexDirection: 'row', alignItems: 'center', marginRight: -8 },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44 },
   face: { alignItems: 'center', gap: 6 },
-  invite: { width: 66, height: 66, borderRadius: 33, backgroundColor: color.soft, alignItems: 'center', justifyContent: 'center' },
-  add: { position: 'absolute', right: 0, top: 46, width: 22, height: 22, borderRadius: 11, backgroundColor: color.acc, borderWidth: 2, borderColor: color.app, alignItems: 'center', justifyContent: 'center' },
+  invite: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
+  add: { position: 'absolute', right: 0, top: 46, width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: color.app, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: 28, backgroundColor: color.ink, padding: 20, overflow: 'hidden' },
   week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   day: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },

@@ -21,8 +21,10 @@ import { setText } from '@/lib/workout'
 import { toastError } from '@/state/toast'
 import { useCurrent } from '@/state/current'
 import { color } from '@/theme'
+import { ACCENTS } from '@/theme/accent'
 
-const TONES = [{ value: color.lav, label: 'Lavender' }, { value: color.sun, label: 'Sun' }, { value: color.sky, label: 'Sky' }, { value: color.rose, label: 'Rose' }, { value: color.lemon, label: 'Lemon' }] as const
+// The card's own colours: fixed, whatever accent the app is in.
+const TONES = [{ value: ACCENTS.lavender.lav, label: 'Lavender' }, { value: color.sun, label: 'Sun' }, { value: color.sky, label: 'Sky' }, { value: color.rose, label: 'Rose' }, { value: color.lemon, label: 'Lemon' }] as const
 
 export default function ShareCard() {
   const { badge: code, exercise } = useLocalSearchParams<{ badge?: string; exercise?: string }>()
@@ -31,7 +33,7 @@ export default function ShareCard() {
   const streak = useStreak()
   const fitness = useFitness()
   const card = useRef<ComponentRef<typeof View>>(null)
-  const [tone, setTone] = useState<string>(color.lav)
+  const [tone, setTone] = useState<string>(ACCENTS.lavender.lav)
   const [busy, setBusy] = useState(false)
   const badge = streak.data?.badges.find((b) => b.code === code)
   const record = fitness.data?.records.find((r) => r.exercise === exercise)

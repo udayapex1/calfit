@@ -4,7 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 
 import { color } from '@/theme'
 
-const COLORS = [color.lav, color.sun, color.sky, color.rose, color.lemon, color.mint, color.ink]
+const colors = () => [color.lav, color.sun, color.sky, color.rose, color.lemon, color.mint, color.ink]
 const COUNT = 42
 
 /** One burst in the palette colours. Nothing when the system asks for less motion. */
@@ -12,7 +12,7 @@ export function Confetti() {
   const still = useReducedMotion()
   const { width, height } = useWindowDimensions()
   const pieces = useMemo(() => Array.from({ length: COUNT }, (_, i) => ({
-    x: Math.random() * width, drift: (Math.random() - 0.5) * 120, delay: Math.random() * 350, size: 7 + Math.random() * 8, spin: (Math.random() - 0.5) * 900, fill: COLORS[i % COLORS.length] as string, round: i % 3 === 0,
+    x: Math.random() * width, drift: (Math.random() - 0.5) * 120, delay: Math.random() * 350, size: 7 + Math.random() * 8, spin: (Math.random() - 0.5) * 900, fill: colors()[i % 7] as string, round: i % 3 === 0,
   })), [width])
   if (still) return null
   return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>{pieces.map((p, i) => <Piece key={i} {...p} fall={height + 40} />)}</View>

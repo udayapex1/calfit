@@ -19,6 +19,7 @@ import { Button } from '@/components/ui'
 import { Logo } from '@/components/Brand'
 import { Intro } from '@/components/Intro'
 import { usePush } from '@/features/account/push'
+import { useAccent } from '@/state/accent'
 import { keepCache, restoreCache } from '@/state/cache'
 import { useSession } from '@/state/session'
 import { color } from '@/theme'
@@ -54,9 +55,11 @@ function Opening() {
   const [intro, setIntro] = useState(true)
   const waiting = useWaiting()
   const done = useCallback(() => setIntro(false), [])
+  // A new accent colour redraws every screen, as styles read the colours when they draw.
+  const accent = useAccent((s) => s.id)
   return (
     <>
-      <Navigation />
+      <Navigation key={accent} />
       {intro && <Intro waiting={waiting} onShown={hideSplash} onDone={done} />}
     </>
   )
@@ -108,7 +111,7 @@ function Navigation() {
           'templates/index', 'templates/view', 'templates/edit', 'broadcast',
           'profile', 'leaderboard', 'workouts/index', 'workouts/log', 'workouts/[id]', 'records/[exercise]', 'gym/lifts',
           'plans', 'explore', 'activity', 'sharing', 'notification-settings', 'people/[id]', 'people/connections', 'posts/new', 'posts/[id]',
-          'buddies', 'challenges/index', 'challenges/new', 'homies', 'inbox', 'chat/[id]', 'group-challenges/new', 'group-challenges/[id]', 'aura-settings', 'alerts', 'bell',
+          'buddies', 'challenges/index', 'challenges/new', 'homies', 'inbox', 'chat/[id]', 'group-challenges/new', 'group-challenges/[id]', 'aura-settings', 'alerts', 'bell', 'appearance',
         ].map((name) => <Stack.Screen key={name} name={name} />)}
       </Stack.Protected>
     </Stack>

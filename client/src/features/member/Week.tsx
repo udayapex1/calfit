@@ -12,7 +12,7 @@ import { color, radius, space } from '@/theme'
 
 const LOOK: Record<DayState, { bg: string; icon?: LucideIcon; word: string }> = {
   DONE: { bg: color.mint, icon: Check, word: 'checked in' },
-  REST: { bg: color.lav, icon: Moon, word: 'rest day, forgiven' },
+  REST: { get bg() { return color.lav }, icon: Moon, word: 'rest day, forgiven' },
   HOLIDAY: { bg: color.sky, icon: PartyPopper, word: 'gym holiday' },
   MISSED: { bg: 'transparent', icon: Minus, word: 'missed' },
   TODAY: { bg: color.lemon, word: 'today, not checked in yet' },
