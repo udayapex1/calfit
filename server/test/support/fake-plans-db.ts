@@ -9,6 +9,7 @@ const num = (v: unknown): number => (v instanceof Date ? v.getTime() : Number(v)
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, cond]) => {
     if (cond === undefined) return true;
+    if (key === 'OR') return (cond as Row[]).some((c) => matches(row, c));
     const actual = row[key];
     if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
       const c = cond as Row;
@@ -55,6 +56,8 @@ export function makePlansDb() {
   const state = {
     ...gym.state,
     trainerLinks: [] as Row[],
+    groups: [] as Row[],
+    groupMembers: [] as Row[],
     workouts: [] as Row[],
     exercises: [] as Row[],
     diets: [] as Row[],
@@ -66,6 +69,13 @@ export function makePlansDb() {
   const now = () => new Date(Date.now() + ++control.tick);
 
   const userOf = (id: string) => state.users.find((u) => u.id === id) ?? null;
+  const groupLinks = (where: Row = {}): Row[] => {
+    const { group, ...rest } = where;
+    return state.groupMembers
+      .filter((m) => matches(m, rest))
+      .map((m) => ({ ...m, group: state.groups.find((g) => g.id === m.groupId) }))
+      .filter((m) => !group || (m.group && matches(m.group, group)));
+  };
   const memberRel = (m: Row): Row => {
     const g = state.gyms.find((x) => x.id === m.gymId);
     return { ...m, gym: g ? { ...g, subscription: state.subs.find((s) => s.gymId === g.id) ?? null } : null, user: userOf(m.userId) };
@@ -158,6 +168,7 @@ export function makePlansDb() {
       },
       findFirst: async ({ where }: Row) => state.trainerLinks.find((l) => matches(l, where)) ?? null,
       findMany: async ({ where }: Row) => state.trainerLinks.filter((l) => matches(l, where)),
+      count: async ({ where }: Row) => state.trainerLinks.filter((l) => matches(l, where)).length,
       create: async ({ data }: Row) => {
         if (state.trainerLinks.some((l) => l.trainerId === data.trainerId && l.memberId === data.memberId)) {
           throw new FakeUniqueError();
@@ -171,6 +182,23 @@ export function makePlansDb() {
         const count = state.trainerLinks.length - keep.length;
         state.trainerLinks.splice(0, state.trainerLinks.length, ...keep);
         return { count };
+      },
+    },
+    // Groups: only what the trainer code reads. A filter on the group is { group: { trainerId } }.
+    trainerGroup: {
+      updateMany: async ({ where, data }: Row) => {
+        const hit = state.groups.filter((g) => matches(g, where));
+        for (const g of hit) Object.assign(g, data);
+        return { count: hit.length };
+      },
+    },
+    trainerGroupMember: {
+      findMany: async ({ where }: Row) => groupLinks(where),
+      count: async ({ where }: Row) => groupLinks(where).length,
+      deleteMany: async ({ where }: Row) => {
+        const gone = groupLinks(where);
+        state.groupMembers.splice(0, state.groupMembers.length, ...state.groupMembers.filter((m) => !gone.includes(m)));
+        return { count: gone.length };
       },
     },
     workoutPlan: planModel(state.workouts, state.exercises, 'exercises', workoutRel),

@@ -18,6 +18,7 @@ const Attendance = lazy(() => import('./pages/Attendance'))
 const Fees = lazy(() => import('./pages/Fees'))
 const Reminders = lazy(() => import('./pages/Reminders'))
 const Trainers = lazy(() => import('./pages/Trainers'))
+const Groups = lazy(() => import('./pages/Groups'))
 const Templates = lazy(() => import('./pages/Templates'))
 const Notices = lazy(() => import('./pages/Notices'))
 const Community = lazy(() => import('./pages/Community'))
@@ -55,7 +56,7 @@ function page(parts: string[], params: URLSearchParams) {
     case 'attendance': return <Attendance />
     case 'fees': return <Fees tab={b ?? 'all'} feeId={params.get('fee')} />
     case 'reminders': return <Reminders />
-    case 'trainers': return <Trainers trainerId={b} />
+    case 'trainers': return b === 'groups' ? <Groups groupId={parts[2]} /> : <Trainers trainerId={b} />
     case 'templates': return <Templates kind={b === 'diet' ? 'DIET' : 'WORKOUT'} templateId={parts[2]} />
     case 'notices': return <Notices />
     case 'community': return <Community />

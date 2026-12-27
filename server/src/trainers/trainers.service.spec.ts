@@ -11,25 +11,49 @@ function setup() {
   const gym = db.seed.gym({ code: 'TRNGYM', createdById: owner.id });
   const sub = db.seed.sub({ gymId: gym.id, status: 'TRIAL' });
   db.seed.member({ gymId: gym.id, userId: owner.id, role: 'OWNER', status: 'ACTIVE' });
-  const service = new TrainersService(db.prisma as never, new GymAccessService(db.prisma as never));
+  const notices = { dispatch: vi.fn(async () => undefined) };
+  const emails = { send: vi.fn(async () => undefined) };
+  const service = new TrainersService(db.prisma as never, new GymAccessService(db.prisma as never), notices as never, emails as never);
 
   const person = (name: string, over: Row = {}) => db.seed.user({ name, ...over });
   const trainerRow = (over: Row = {}) => db.seed.member({ gymId: gym.id, role: 'TRAINER', status: 'ACTIVE', ...over });
   const memberRow = (over: Row = {}) => db.seed.member({ gymId: gym.id, role: 'MEMBER', status: 'ACTIVE', ...over });
   const auditsOf = (action: string) => db.state.audits.filter((a) => a.action === action);
-  return { db, owner, gym, sub, service, person, trainerRow, memberRow, auditsOf };
+  return { db, owner, gym, sub, service, person, trainerRow, memberRow, auditsOf, notices, emails };
 }
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('A1 invite', () => {
-  it('creates an INVITED trainer row and audits only { reInvited }', async () => {
+  it('invites by email: links an account with that Google email at once, tells them, and emails the address', async () => {
+    const { db, owner, gym, service, person, notices, emails } = setup();
+    const coach = person('Coach Email', { email: 'coach@example.com', status: 'ACTIVE' });
+    const item = await service.invite(owner.id, gym.id, { name: 'Coach', email: 'coach@example.com' }, undefined);
+    expect(item).toMatchObject({ status: 'INVITED', registered: true, email: 'coach@example.com' });
+    expect(db.state.members.find((m) => m.id === item.trainerId)).toMatchObject({ userId: coach.id, invitedEmail: 'coach@example.com', invitedPhone: null });
+    expect(notices.dispatch).toHaveBeenCalledWith([expect.objectContaining({ userId: coach.id, type: 'TRAINER_INVITE' })]);
+    expect(emails.send).toHaveBeenCalledWith([expect.objectContaining({ to: 'coach@example.com', userId: coach.id })]);
+    // A second invitation to the same address is refused.
+    await expect(service.invite(owner.id, gym.id, { name: 'Coach', email: 'coach@example.com' }, undefined)).rejects.toMatchObject({ response: { code: 'TRAINER_EXISTS' } });
+  });
+
+  it('emails someone without an account, with no stop link, and refuses the owner\'s own email', async () => {
+    const { db, owner, gym, service, emails, notices } = setup();
+    db.state.users.find((u) => u.id === owner.id)!.email = 'owner@example.com';
+    await expect(service.invite(owner.id, gym.id, { name: 'Me', email: 'owner@example.com' }, undefined)).rejects.toMatchObject({ response: { code: 'TRAINER_IS_OWNER' } });
+    const item = await service.invite(owner.id, gym.id, { name: 'New Coach', email: 'new@example.com' }, undefined);
+    expect(item).toMatchObject({ registered: false, email: 'new@example.com' });
+    expect(emails.send).toHaveBeenCalledWith([expect.objectContaining({ to: 'new@example.com', userId: null })]);
+    expect(notices.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('creates an INVITED trainer row and audits how it was invited, without the contact details', async () => {
     const { db, owner, gym, service, auditsOf } = setup();
     const item = await service.invite(owner.id, gym.id, { name: 'Ravi Coach', phone: '+919811111111' }, '1.2.3.4');
     expect(item).toMatchObject({ status: 'INVITED', registered: false, name: 'Ravi Coach', phone: '+919811111111', assignedMembers: 0 });
     expect(db.state.members.find((m) => m.id === item.trainerId)).toMatchObject({ role: 'TRAINER', invitedPhone: '+919811111111' });
     expect(auditsOf('trainer.invited')).toEqual([
-      expect.objectContaining({ actorId: owner.id, entityType: 'gym_member', entityId: item.trainerId, metadata: { reInvited: false }, ip: '1.2.3.4' }),
+      expect.objectContaining({ actorId: owner.id, entityType: 'gym_member', entityId: item.trainerId, metadata: { reInvited: false, byEmail: false, byPhone: true }, ip: '1.2.3.4' }),
     ]);
   });
 
@@ -38,7 +62,7 @@ describe('A1 invite', () => {
     const old = trainerRow({ status: 'REMOVED', invitedPhone: '+919811111111', removedAt: new Date() });
     const item = await service.invite(owner.id, gym.id, { name: 'Back Again', phone: '+919811111111' }, undefined);
     expect(item).toMatchObject({ trainerId: old.id, status: 'INVITED', removedAt: null, name: 'Back Again' });
-    expect(auditsOf('trainer.invited')[0]!.metadata).toEqual({ reInvited: true });
+    expect(auditsOf('trainer.invited')[0]!.metadata).toEqual({ reInvited: true, byEmail: false, byPhone: true });
   });
 
   it('refuses an existing trainer (by invited phone or registered person), the owner, and a race', async () => {

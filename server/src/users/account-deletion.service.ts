@@ -53,6 +53,8 @@ export class AccountDeletionService {
         const memberships = await tx.gymMember.findMany({ where: { userId }, select: { id: true } });
         const memberIds = memberships.map((m) => m.id);
         await tx.trainerAssignment.deleteMany({ where: { OR: [{ trainerId: { in: memberIds } }, { memberId: { in: memberIds } }] } });
+        await tx.trainerGroupMember.deleteMany({ where: { memberId: { in: memberIds } } });
+        await tx.trainerGroup.updateMany({ where: { trainerId: { in: memberIds } }, data: { trainerId: null } });
         await tx.planAssignment.updateMany({ where: { memberId: { in: memberIds }, status: 'ACTIVE' }, data: { status: 'ARCHIVED' } });
         await tx.whatsAppMessageLog.updateMany({
           where: { gymMemberId: { in: memberIds }, status: 'QUEUED' },
@@ -66,7 +68,7 @@ export class AccountDeletionService {
         await tx.gymMember.updateMany({ where: { userId, status: { in: ['PENDING', 'INVITED'] } }, data: { status: 'REJECTED' } });
         await tx.gymMember.updateMany({
           where: { userId },
-          data: { invitedName: null, invitedPhone: null, whatsappConsent: false, whatsappConsentAt: null },
+          data: { invitedName: null, invitedPhone: null, invitedEmail: null, whatsappConsent: false, whatsappConsentAt: null },
         });
         const own = { where: { userId } };
         await tx.session.deleteMany(own);

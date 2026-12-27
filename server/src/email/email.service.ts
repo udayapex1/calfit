@@ -15,7 +15,7 @@ export type EmailSwitch = (typeof EMAIL_SWITCH)[keyof typeof EMAIL_SWITCH];
 const SWITCHES: readonly string[] = Object.values(EMAIL_SWITCH);
 
 export interface Email {
-  userId: string;
+  userId: string | null; // null: someone without an account (an invited trainer), so there is no stop link
   to: string;
   subject: string;
   letter: Letter;
@@ -56,7 +56,7 @@ export class EmailService {
   }
 
   private message({ userId, to, subject, letter, switch: kind }: Email) {
-    const stop = this.stopUrl(userId, kind);
+    const stop = userId ? this.stopUrl(userId, kind) : null;
     const replyTo = this.config.get('EMAIL_REPLY_TO', { infer: true });
     return {
       from: this.config.get('EMAIL_FROM', { infer: true }),

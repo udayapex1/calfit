@@ -13,6 +13,14 @@ Trainers, assignments, templates and plans sent to members. General rules, token
 | [`PUT /gyms/{gymId}/trainers/{trainerId}/members/{memberId}`](#put-gymsgymidtrainerstraineridmembersmemberid-assign-a-member-to-a-trainer) | Assign a member to a trainer | Owner of the gym |
 | [`DELETE /gyms/{gymId}/trainers/{trainerId}/members/{memberId}`](#delete-gymsgymidtrainerstraineridmembersmemberid-unassign-a-member) | Unassign a member | Owner of the gym |
 | [`GET /gyms/{gymId}/trainers/{trainerId}/members`](#get-gymsgymidtrainerstraineridmembers-a-trainers-members) | A trainer's members | Owner for any trainer; a trainer for themselves only |
+| [`POST /gyms/{gymId}/trainers/{trainerId}/resend`](#post-gymsgymidtrainerstraineridresend-send-a-trainer-invitation-again) | Send a trainer invitation again | Owner of the gym |
+| [`GET /gyms/{gymId}/trainer-groups`](#get-gymsgymidtrainer-groups-list-trainer-groups) | List trainer groups | Owner of the gym |
+| [`POST /gyms/{gymId}/trainer-groups`](#post-gymsgymidtrainer-groups-make-a-trainer-group) | Make a trainer group | Owner of the gym |
+| [`PATCH /gyms/{gymId}/trainer-groups/{groupId}`](#patch-gymsgymidtrainer-groupsgroupid-rename-a-group-or-change-its-trainer) | Rename a group or change its trainer | Owner of the gym |
+| [`DELETE /gyms/{gymId}/trainer-groups/{groupId}`](#delete-gymsgymidtrainer-groupsgroupid-delete-a-trainer-group) | Delete a trainer group | Owner of the gym |
+| [`GET /gyms/{gymId}/trainer-groups/{groupId}/members`](#get-gymsgymidtrainer-groupsgroupidmembers-members-of-a-group) | Members of a group | Owner of the gym |
+| [`PUT /gyms/{gymId}/trainer-groups/{groupId}/members`](#put-gymsgymidtrainer-groupsgroupidmembers-add-members-to-a-group) | Add members to a group | Owner of the gym |
+| [`DELETE /gyms/{gymId}/trainer-groups/{groupId}/members/{memberId}`](#delete-gymsgymidtrainer-groupsgroupidmembersmemberid-take-a-member-out-of-a-group) | Take a member out of a group | Owner of the gym |
 | [`POST /gyms/{gymId}/workout-templates`](#post-gymsgymidworkout-templates-create-a-workout-template) | Create a workout template | Owner, or an active trainer of the gym |
 | [`GET /gyms/{gymId}/workout-templates`](#get-gymsgymidworkout-templates-list-workout-templates) | List workout templates | Owner, or an active trainer of the gym |
 | [`GET /gyms/{gymId}/workout-templates/{templateId}`](#get-gymsgymidworkout-templatestemplateid-one-workout-template) | One workout template | Owner, or an active trainer of the gym |
@@ -33,7 +41,7 @@ Trainers, assignments, templates and plans sent to members. General rules, token
 
 - **Method and path:** `POST /api/v1/gyms/{gymId}/trainers`
 - **Access:** Owner of the gym.
-- **What it does:** Creates an INVITED trainer, or reuses the row of a removed one. The person sees it in `GET /auth/me` after their next sign-in or token refresh and must accept. No SMS or notification is sent. Refused in read-only gyms (`GYM_READ_ONLY`) and suspended gyms (`GYM_SUSPENDED`).
+- **What it does:** Creates an INVITED trainer, or reuses the row of a removed one. Give an email, a phone number, or both. An email is sent to `email` asking them to get CALFIT and sign in with Google using that address; someone who already has an account also gets a TRAINER_INVITE notification. The invitation links to the account at Google sign-in (same email) or at phone sign-in (same verified number), and the person sees it in `GET /auth/me` and must accept. No SMS is sent. Refused in read-only gyms (`GYM_READ_ONLY`) and suspended gyms (`GYM_SUSPENDED`).
 - **Database:** Creates or reuses the TRAINER membership and writes `trainer.invited`.
 
 **Request headers**
@@ -57,7 +65,8 @@ Trainers, assignments, templates and plans sent to members. General rules, token
 | Name | Type | Required | Default | Rules |
 |---|---|---|---|---|
 | `name` | string | Yes | none | 2 to 60 characters after trimming; no control characters; repeated spaces become one |
-| `phone` | string, E.164 | Yes | none | `+`, then 8 to 15 digits, first digit not 0. Indian numbers: `+91` and 10 digits starting with 6 to 9. Trimmed |
+| `email` | string, email | One of email or phone | none | Trimmed and lowercased. The trainer signs in with Google using this address |
+| `phone` | string, E.164 | One of email or phone | none | `+`, then 8 to 15 digits, first digit not 0. Indian numbers: `+91` and 10 digits starting with 6 to 9. Trimmed |
 
 Unknown fields are ignored.
 
@@ -71,6 +80,7 @@ Content-Type: application/json
 
 {
   "name": "Kavya Nair",
+  "email": "kavya.nair@example.com",
   "phone": "+919876543212"
 }
 ```
@@ -88,6 +98,7 @@ Content-Type: application/json
   "avatarUrl": null,
   "phone": "+919876543212",
   "phoneMasked": "+91******3212",
+  "email": "kavya.nair@example.com",
   "joinedAt": null,
   "addedAt": "2026-12-13T16:17:38.530Z",
   "removedAt": null,
@@ -108,6 +119,7 @@ Content-Type: application/json
 | `avatarUrl` | string, or null | Avatar URL |
 | `phone` | string, E.164, or null | Full number for ACTIVE and INVITED trainers; null when removed |
 | `phoneMasked` | string, or null | Masked number |
+| `email` | string, or null | The invited email; null when removed or when invited by phone only |
 | `joinedAt` | string, ISO 8601 date-time in UTC, or null | When the invitation was accepted |
 | `addedAt` | string, ISO 8601 date-time in UTC | When first invited |
 | `removedAt` | string, ISO 8601 date-time in UTC, or null | When removed |
@@ -129,7 +141,7 @@ Content-Type: application/json
 | 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
 | 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
 | 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
-| 409 Conflict | `TRAINER_EXISTS` | Already an active or invited trainer here |
+| 409 Conflict | `TRAINER_EXISTS` | This email, number or account is already an active or invited trainer here |
 | 409 Conflict | `TRAINER_IS_OWNER` | The number is the owner's own |
 
 Exact bodies, one per line, in the order of the table:
@@ -147,7 +159,7 @@ Exact bodies, one per line, in the order of the table:
 {"statusCode": 403, "error": "Forbidden", "code": "GYM_READ_ONLY", "message": "This gym is read-only because its subscription is not active.", "path": "/api/v1/gyms/5a3dcb16-4b11-4e59-a261-c8b6769a1d94/trainers", "timestamp": "2026-12-13T16:17:47.917Z", "requestId": "4bdef511-2f4a-4d6a-b6d8-3837cbbdb23c"}
 {"statusCode": 403, "error": "Forbidden", "code": "GYM_SUSPENDED", "message": "This gym has been suspended.", "path": "/api/v1/gyms/63bd4f97-1e90-4692-8722-6231908fd275/trainers", "timestamp": "2026-12-13T16:17:47.923Z", "requestId": "74bdb37e-f25a-4b96-b152-747745459cfc"}
 {"statusCode": 404, "error": "Not Found", "code": "GYM_NOT_FOUND", "message": "Gym not found.", "path": "/api/v1/gyms/90d5f7c0-62e4-49ab-ba85-d7d50247ffa1/trainers", "timestamp": "2026-12-13T16:17:47.877Z", "requestId": "9ea68e58-2f0f-482d-b829-672ee4853f44"}
-{"statusCode": 409, "error": "Conflict", "code": "TRAINER_EXISTS", "message": "This phone number is already a trainer in this gym or has a pending trainer invitation.", "path": "/api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainers", "timestamp": "2026-12-13T16:17:38.542Z", "requestId": "c08aaf18-e69d-4799-9021-5769972912cc"}
+{"statusCode": 409, "error": "Conflict", "code": "TRAINER_EXISTS", "message": "This person is already a trainer in this gym or has a pending trainer invitation.", "path": "/api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainers", "timestamp": "2026-12-13T16:17:38.542Z", "requestId": "c08aaf18-e69d-4799-9021-5769972912cc"}
 {"statusCode": 409, "error": "Conflict", "code": "TRAINER_IS_OWNER", "message": "You own this gym, so you can already create and send plans yourself.", "path": "/api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainers", "timestamp": "2026-12-13T16:17:38.548Z", "requestId": "abe677ce-3157-45d6-b775-5957a1cc76af"}
 ```
 
@@ -204,6 +216,7 @@ Authorization: Bearer <accessToken>
       "avatarUrl": null,
       "phone": "+919876543212",
       "phoneMasked": "+91******3212",
+      "email": "kavya.nair@example.com",
       "joinedAt": "2026-12-13T16:17:38.579Z",
       "addedAt": "2026-12-13T16:17:38.530Z",
       "removedAt": null,
@@ -219,6 +232,7 @@ Authorization: Bearer <accessToken>
       "avatarUrl": null,
       "phone": "+919876543218",
       "phoneMasked": "+91******3218",
+      "email": null,
       "joinedAt": null,
       "addedAt": "2026-12-13T16:17:43.059Z",
       "removedAt": null,
@@ -243,6 +257,7 @@ Authorization: Bearer <accessToken>
 | `items[].avatarUrl` | string, or null | Avatar URL |
 | `items[].phone` | string, E.164, or null | Full number for ACTIVE and INVITED trainers; null when removed |
 | `items[].phoneMasked` | string, or null | Masked number |
+| `items[].email` | string, or null | The invited email; null when removed or when invited by phone only |
 | `items[].joinedAt` | string, ISO 8601 date-time in UTC, or null | When the invitation was accepted |
 | `items[].addedAt` | string, ISO 8601 date-time in UTC | When first invited |
 | `items[].removedAt` | string, ISO 8601 date-time in UTC, or null | When removed |
@@ -625,7 +640,7 @@ Exact bodies, one per line, in the order of the table:
 
 - **Method and path:** `GET /api/v1/gyms/{gymId}/trainers/{trainerId}/members`
 - **Access:** Owner for any trainer; a trainer for themselves only.
-- **What it does:** Active members only, by name, without phone numbers. A trainer sends `me` as `trainerId`; another trainer's id answers `GYM_FORBIDDEN`. Works in read-only and suspended gyms.
+- **What it does:** Active members only, by name, without phone numbers: those given to the trainer one by one and those in the trainer's groups, each once. A trainer sends `me` as `trainerId`; another trainer's id answers `GYM_FORBIDDEN`. Works in read-only and suspended gyms.
 - **Database:** Reads only.
 
 **Request headers**
@@ -670,7 +685,9 @@ Authorization: Bearer <accessToken>
       "name": "Rohan Verma",
       "username": "rohan.verma",
       "avatarUrl": null,
-      "assignedAt": "2026-12-13T16:17:43.017Z"
+      "assignedAt": "2026-12-13T16:17:43.017Z",
+      "direct": true,
+      "groups": ["Morning batch"]
     }
   ],
   "nextCursor": null
@@ -687,7 +704,9 @@ Authorization: Bearer <accessToken>
 | `items[].name` | string, or null | Name |
 | `items[].username` | string, or null | Username |
 | `items[].avatarUrl` | string, or null | Avatar URL |
-| `items[].assignedAt` | string, ISO 8601 date-time in UTC | When assigned |
+| `items[].assignedAt` | string, ISO 8601 date-time in UTC | When first given to the trainer, one by one or through a group |
+| `items[].direct` | boolean | true when given one by one; only these can be unassigned with DELETE …/members/{memberId} |
+| `items[].groups` | array of strings | Names of the trainer's groups the member is in, by name |
 | `nextCursor` | string, or null | Send it as `cursor` to get the next page; null on the last page |
 
 **Error responses**
@@ -721,6 +740,556 @@ Exact bodies, one per line, in the order of the table:
 {"statusCode": 404, "error": "Not Found", "code": "TRAINER_NOT_FOUND", "message": "Trainer not found.", "path": "/api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainers/00000000-0000-4000-8000-000000000000/members", "timestamp": "2026-12-13T16:17:43.108Z", "requestId": "347c5d51-bf83-4280-8533-6e3a280ce0e8"}
 {"statusCode": 404, "error": "Not Found", "code": "GYM_NOT_FOUND", "message": "Gym not found.", "path": "/api/v1/gyms/90d5f7c0-62e4-49ab-ba85-d7d50247ffa1/trainers/015637e4-cbd2-47c4-a975-2e9af05eb8f3/members", "timestamp": "2026-12-13T16:17:48.119Z", "requestId": "7dbaeb34-cad4-4563-833b-13e0b2df7328"}
 ```
+
+## POST /gyms/{gymId}/trainers/{trainerId}/resend: Send a trainer invitation again
+
+- **Method and path:** `POST /api/v1/gyms/{gymId}/trainers/{trainerId}/resend`
+- **Access:** Owner of the gym.
+- **What it does:** Sends the invitation email again, and the notification for someone with an account. Only for INVITED trainers, once every 5 minutes. Refused in read-only and suspended gyms.
+- **Database:** Writes `trainer.invite_resent`.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+| `trainerId` | string, UUID | Yes | Trainer membership id (`trainerId`), not a user id |
+
+**Query parameters**: none
+
+**Request body**: none
+
+**Example request**
+
+```http
+POST /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainers/6a612026-9826-4f10-9dd2-279c5b6a2e97/resend HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+```
+
+**Success response:** `200 OK`
+
+```json
+{
+  "sent": true
+}
+```
+
+**Response fields**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `sent` | boolean | Always true |
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
+| 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
+| 404 Not Found | `TRAINER_NOT_FOUND` | No trainer with this id in this gym |
+| 404 Not Found | `INVITATION_NOT_FOUND` | The trainer has already accepted or was removed |
+| 429 Too Many Requests | `INVITE_SENT_RECENTLY` | Sent less than 5 minutes ago |
+
+## GET /gyms/{gymId}/trainer-groups: List trainer groups
+
+- **Method and path:** `GET /api/v1/gyms/{gymId}/trainer-groups`
+- **Access:** Owner of the gym.
+- **What it does:** Groups of members, each looked after by one trainer, by name. A trainer sees every ACTIVE member of their groups in `GET …/trainers/me/members` and can send them plans. Works in read-only and suspended gyms.
+- **Database:** Reads only.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+
+**Query parameters**: none
+
+**Request body**: none
+
+**Example request**
+
+```http
+GET /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+```
+
+**Success response:** `200 OK`
+
+```json
+{
+  "items": [
+    {
+      "groupId": "0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10",
+      "name": "Morning batch",
+      "trainer": {
+        "trainerId": "6a612026-9826-4f10-9dd2-279c5b6a2e97",
+        "name": "Kavya Nair",
+        "avatarUrl": null
+      },
+      "memberCount": 1,
+      "createdAt": "2027-01-03T06:10:12.481Z"
+    }
+  ]
+}
+```
+
+**Response fields**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `items` | array of objects | Every group of the gym, at most 50. Each has the fields of `POST /gyms/{gymId}/trainer-groups` |
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+
+## POST /gyms/{gymId}/trainer-groups: Make a trainer group
+
+- **Method and path:** `POST /api/v1/gyms/{gymId}/trainer-groups`
+- **Access:** Owner of the gym.
+- **What it does:** Makes a group, with a trainer or none yet, and optionally its first members. Up to 50 groups a gym. Refused in read-only and suspended gyms.
+- **Database:** Creates the group and its member rows; writes `trainer_group.created`.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `Content-Type` | Yes | `application/json` |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+
+**Query parameters**: none
+
+**Request body**
+
+| Name | Type | Required | Default | Rules |
+|---|---|---|---|---|
+| `name` | string | Yes | none | 2 to 40 characters after trimming; unique in the gym |
+| `trainerId` | string, UUID, or null | No | null | An ACTIVE trainer of the gym |
+| `memberIds` | array of UUIDs | No | none | 1 to 500 ACTIVE members of the gym; repeats are dropped |
+
+Unknown fields are refused (`VALIDATION_FAILED`).
+
+**Example request**
+
+```http
+POST /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "name": "Morning batch",
+  "trainerId": "6a612026-9826-4f10-9dd2-279c5b6a2e97",
+  "memberIds": ["1863af0b-5c0c-4539-91d1-42160769ef85"]
+}
+```
+
+**Success response:** `201 Created`
+
+```json
+{
+  "groupId": "0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10",
+  "name": "Morning batch",
+  "trainer": {
+    "trainerId": "6a612026-9826-4f10-9dd2-279c5b6a2e97",
+    "name": "Kavya Nair",
+    "avatarUrl": null
+  },
+  "memberCount": 1,
+  "createdAt": "2027-01-03T06:10:12.481Z"
+}
+```
+
+**Response fields**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `groupId` | string, UUID | Group id |
+| `name` | string | Name, unique in the gym |
+| `trainer` | object, or null | The trainer who looks after the group; null when none is chosen yet or they were removed |
+| `trainer.trainerId` | string, UUID | Trainer membership id |
+| `trainer.name` | string, or null | Name |
+| `trainer.avatarUrl` | string, or null | Avatar URL |
+| `memberCount` | integer | ACTIVE members in the group |
+| `createdAt` | string, ISO 8601 date-time in UTC | When made |
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 400 Bad Request | `VALIDATION_FAILED` | A field is missing or breaks a rule |
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
+| 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
+| 409 Conflict | `GROUP_NAME_TAKEN` | The gym already has a group with this name |
+| 409 Conflict | `TOO_MANY_GROUPS` | The gym already has 50 groups |
+| 409 Conflict | `TRAINER_NOT_ACTIVE` | `trainerId` is not an ACTIVE trainer of the gym |
+| 409 Conflict | `MEMBER_NOT_ACTIVE` | A `memberIds` entry is not an ACTIVE member of the gym |
+
+## PATCH /gyms/{gymId}/trainer-groups/{groupId}: Rename a group or change its trainer
+
+- **Method and path:** `PATCH /api/v1/gyms/{gymId}/trainer-groups/{groupId}`
+- **Access:** Owner of the gym.
+- **What it does:** Changes the name, the trainer, or both. `trainerId` null leaves the group without a trainer; the old trainer stops seeing members who were theirs only through this group. Refused in read-only and suspended gyms.
+- **Database:** Updates the group; writes `trainer_group.trainer_changed` when the trainer changes.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `Content-Type` | Yes | `application/json` |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+| `groupId` | string, UUID | Yes | Group id. A value that is not a UUID answers `GROUP_NOT_FOUND` |
+
+**Query parameters**: none
+
+**Request body**
+
+| Name | Type | Required | Default | Rules |
+|---|---|---|---|---|
+| `name` | string | One of name or trainerId | none | 2 to 40 characters after trimming; unique in the gym |
+| `trainerId` | string, UUID, or null | One of name or trainerId | none | An ACTIVE trainer of the gym, or null |
+
+Unknown fields are refused (`VALIDATION_FAILED`).
+
+**Example request**
+
+```http
+PATCH /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups/0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10 HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "trainerId": "6a612026-9826-4f10-9dd2-279c5b6a2e97"
+}
+```
+
+**Success response:** `200 OK`
+
+```json
+{
+  "groupId": "0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10",
+  "name": "Morning batch",
+  "trainer": {
+    "trainerId": "6a612026-9826-4f10-9dd2-279c5b6a2e97",
+    "name": "Kavya Nair",
+    "avatarUrl": null
+  },
+  "memberCount": 1,
+  "createdAt": "2027-01-03T06:10:12.481Z"
+}
+```
+
+**Response fields**
+
+Same as `POST /gyms/{gymId}/trainer-groups`.
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 400 Bad Request | `VALIDATION_FAILED` | A field is missing or breaks a rule |
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
+| 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
+| 404 Not Found | `GROUP_NOT_FOUND` | No group with this id in this gym |
+| 409 Conflict | `GROUP_NAME_TAKEN` | Another group has this name |
+| 409 Conflict | `TRAINER_NOT_ACTIVE` | `trainerId` is not an ACTIVE trainer of the gym |
+
+## DELETE /gyms/{gymId}/trainer-groups/{groupId}: Delete a trainer group
+
+- **Method and path:** `DELETE /api/v1/gyms/{gymId}/trainer-groups/{groupId}`
+- **Access:** Owner of the gym.
+- **What it does:** Deletes the group. Its members stay in the gym and keep their plans; members given to the trainer one by one stay theirs. Refused in read-only and suspended gyms.
+- **Database:** Deletes the group and its member rows; writes `trainer_group.deleted`.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+| `groupId` | string, UUID | Yes | Group id. A value that is not a UUID answers `GROUP_NOT_FOUND` |
+
+**Query parameters**: none
+
+**Request body**: none
+
+**Example request**
+
+```http
+DELETE /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups/0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10 HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+```
+
+**Success response:** `204 No Content`
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
+| 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
+| 404 Not Found | `GROUP_NOT_FOUND` | No group with this id in this gym |
+
+## GET /gyms/{gymId}/trainer-groups/{groupId}/members: Members of a group
+
+- **Method and path:** `GET /api/v1/gyms/{gymId}/trainer-groups/{groupId}/members`
+- **Access:** Owner of the gym.
+- **What it does:** ACTIVE members of the group, by name, without phone numbers. Works in read-only and suspended gyms.
+- **Database:** Reads only.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+| `groupId` | string, UUID | Yes | Group id. A value that is not a UUID answers `GROUP_NOT_FOUND` |
+
+**Query parameters**
+
+| Name | Type | Required | Default | Rules |
+|---|---|---|---|---|
+| `limit` | integer | No | 50 | 1 to 100 |
+| `cursor` | string, opaque | No | none | `nextCursor` of the previous page |
+
+**Request body**: none
+
+**Example request**
+
+```http
+GET /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups/0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10/members HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+```
+
+**Success response:** `200 OK`
+
+```json
+{
+  "items": [
+    {
+      "memberId": "1863af0b-5c0c-4539-91d1-42160769ef85",
+      "userId": "3f6433e4-16fa-474b-827c-880bfb4d102b",
+      "name": "Rohan Verma",
+      "username": "rohan.verma",
+      "avatarUrl": null,
+      "addedAt": "2027-01-03T06:10:12.481Z"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+**Response fields**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `items[].memberId` | string, UUID | Membership id |
+| `items[].userId` | string, UUID, or null | Account id |
+| `items[].name` | string, or null | Name |
+| `items[].username` | string, or null | Username |
+| `items[].avatarUrl` | string, or null | Avatar URL |
+| `items[].addedAt` | string, ISO 8601 date-time in UTC | When added to the group |
+| `nextCursor` | string, or null | Send it as `cursor` to get the next page; null on the last page |
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 400 Bad Request | `VALIDATION_FAILED` | limit or cursor breaks a rule |
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 404 Not Found | `GROUP_NOT_FOUND` | No group with this id in this gym |
+
+## PUT /gyms/{gymId}/trainer-groups/{groupId}/members: Add members to a group
+
+- **Method and path:** `PUT /api/v1/gyms/{gymId}/trainer-groups/{groupId}/members`
+- **Access:** Owner of the gym.
+- **What it does:** Adds members to the group; those already in it are skipped. A member can be in several groups. Refused in read-only and suspended gyms.
+- **Database:** Creates group member rows.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `Content-Type` | Yes | `application/json` |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+| `groupId` | string, UUID | Yes | Group id. A value that is not a UUID answers `GROUP_NOT_FOUND` |
+
+**Query parameters**: none
+
+**Request body**
+
+| Name | Type | Required | Default | Rules |
+|---|---|---|---|---|
+| `memberIds` | array of UUIDs | Yes | none | 1 to 500 ACTIVE members of the gym; repeats are dropped |
+
+Unknown fields are refused (`VALIDATION_FAILED`).
+
+**Example request**
+
+```http
+PUT /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups/0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10/members HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{
+  "memberIds": ["1863af0b-5c0c-4539-91d1-42160769ef85"]
+}
+```
+
+**Success response:** `200 OK`
+
+```json
+{
+  "added": 1
+}
+```
+
+**Response fields**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `added` | integer | Members newly added; those already in the group are not counted |
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 400 Bad Request | `VALIDATION_FAILED` | A field is missing or breaks a rule |
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
+| 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
+| 404 Not Found | `GROUP_NOT_FOUND` | No group with this id in this gym |
+| 409 Conflict | `MEMBER_NOT_ACTIVE` | A `memberIds` entry is not an ACTIVE member of the gym |
+
+## DELETE /gyms/{gymId}/trainer-groups/{groupId}/members/{memberId}: Take a member out of a group
+
+- **Method and path:** `DELETE /api/v1/gyms/{gymId}/trainer-groups/{groupId}/members/{memberId}`
+- **Access:** Owner of the gym.
+- **What it does:** Takes the member out of the group. Their plans stay. Refused in read-only and suspended gyms.
+- **Database:** Deletes the group member row.
+
+**Request headers**
+
+| Header | Required | Value |
+|---|---|---|
+| `Authorization` | Yes | `Bearer ` and the access token |
+| `X-Request-Id` | No | 8 to 64 characters: letters, digits, `.`, `_`, `-`. Returned in the response; a UUID is made when it is missing |
+
+**Path parameters**
+
+| Name | Type | Required | Meaning |
+|---|---|---|---|
+| `gymId` | string, UUID | Yes | Gym id. A value that is not a UUID answers the same 404 as an unknown gym |
+| `groupId` | string, UUID | Yes | Group id. A value that is not a UUID answers `GROUP_NOT_FOUND` |
+| `memberId` | string, UUID | Yes | Membership id |
+
+**Query parameters**: none
+
+**Request body**: none
+
+**Example request**
+
+```http
+DELETE /api/v1/gyms/bcd183e5-f263-483d-ab3f-c2489a2b08d9/trainer-groups/0b8f6c2e-41f5-4c1a-9d43-5e2b7a9c1d10/members/1863af0b-5c0c-4539-91d1-42160769ef85 HTTP/1.1
+Host: localhost:3000
+Authorization: Bearer <accessToken>
+```
+
+**Success response:** `204 No Content`
+
+**Error responses**
+
+| Status | Code | When |
+|---|---|---|
+| 401 Unauthorized | `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED`, `SESSION_INVALID`, `SESSION_REVOKED` | As for every signed-in endpoint |
+| 403 Forbidden | `ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED` | The account is suspended or deleted |
+| 403 Forbidden | `GYM_FORBIDDEN` | Active in the gym, but not the owner |
+| 404 Not Found | `GYM_NOT_FOUND` | The caller is not active in this gym, or the gym does not exist |
+| 403 Forbidden | `GYM_READ_ONLY` | The gym subscription is READ_ONLY or its trial has ended |
+| 403 Forbidden | `GYM_SUSPENDED` | The gym is suspended |
+| 404 Not Found | `GROUP_NOT_FOUND` | No group with this id in this gym |
+| 404 Not Found | `MEMBER_NOT_IN_GROUP` | The member is not in this group |
 
 ## POST /gyms/{gymId}/workout-templates: Create a workout template
 

@@ -87,7 +87,7 @@ export class RefreshService {
         platform: true,
         revokedAt: true,
         expiresAt: true,
-        user: { select: { status: true, phone: true, phoneVerifiedAt: true } },
+        user: { select: { status: true, phone: true, phoneVerifiedAt: true, email: true } },
       },
     });
     if (!session) throw invalidToken();
@@ -142,6 +142,12 @@ export class RefreshService {
     // Never throws, so it cannot block the refresh.
     const { phone, phoneVerifiedAt } = session.user;
     if (phone && phoneVerifiedAt) await this.linkInvitedMemberships(session.userId, phone, client.ip);
+    if (session.user.email) {
+      // Trainer invitations sent to the Google email since the last sign-in. Best effort.
+      await this.memberLinks.linkByEmail(session.userId, session.user.email).catch((error: unknown) => {
+        this.logger.error('Could not link trainer invitations by email', error instanceof Error ? error.stack : String(error));
+      });
+    }
 
     const accessToken = await this.jwt.signAsync(
       { sub: session.userId, sid: created.id },

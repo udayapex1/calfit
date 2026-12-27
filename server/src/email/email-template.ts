@@ -1,7 +1,7 @@
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const SITE = 'https://calfit.callora.co.in';
+export const SITE = 'https://calfit.callora.co.in';
 const IMAGES = `${SITE}/email`; // calfit-site/email. Mail programs show neither SVG nor images inside the message.
 
 // The colour and picture of the header. Each picture is a file of calfit-site/email with the same name.
@@ -15,6 +15,8 @@ export interface Letter {
   rows?: ReadonlyArray<readonly [string, string]>;
   people?: ReadonlyArray<{ name: string; did: string }>;
   note?: string;
+  button?: { label: string; url: string }; // one call to action, under the text
+  why?: string; // in place of the stop link, for someone without an account: why this email came
 }
 
 const INK = '#12121A';
@@ -48,6 +50,10 @@ const peopleTable = (people: NonNullable<Letter['people']>) =>
     })
     .join('')}</table>`;
 
+// A table button: the one shape every mail program draws.
+const buttonCell = ({ label, url }: NonNullable<Letter['button']>) =>
+  `<table ${TABLE} style="margin:6px 0 4px"><tr><td bgcolor="${INK}" style="border-radius:99px"><a href="${escape(url)}" style="display:inline-block;padding:14px 26px;${FONT};font-size:16px;font-weight:800;color:#FFFFFF;text-decoration:none">${escape(label)}</a></td></tr></table>`;
+
 const noteBox = (note: string) =>
   `<table ${TABLE} width="100%" style="margin-top:12px"><tr><td bgcolor="#F5F5F3" style="border-radius:16px;padding:14px 16px;${FONT};font-size:14px;line-height:21px;color:${MUTE};word-break:break-word">${escape(note)}</td></tr></table>`;
 
@@ -57,11 +63,12 @@ export function emailHtml(letter: Letter, stopUrl: string | null): string {
   const { look, from, title } = letter;
   const size = look === 'paid' ? 48 : title.length > 45 ? 26 : 34;
   const link = `style="color:${MUTE}"`;
-  const stop = stopUrl ? `<a href="${escape(stopUrl)}" ${link}>Stop these emails</a>` : 'You can stop these emails in the app, under Notifications.';
+  const stop = stopUrl ? `<a href="${escape(stopUrl)}" ${link}>Stop these emails</a>` : letter.why ? escape(letter.why) : 'You can stop these emails in the app, under Notifications.';
   const body =
     (letter.text ? paragraphs(letter.text) : '') +
     (letter.rows ? rowTable(letter.rows) : '') +
     (letter.people ? peopleTable(letter.people) : '') +
+    (letter.button ? buttonCell(letter.button) : '') +
     (letter.note ? noteBox(letter.note) : '');
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">' +
@@ -81,13 +88,13 @@ export function emailHtml(letter: Letter, stopUrl: string | null): string {
   );
 }
 
-const sections = ({ text, rows, people, note }: Letter): string[] =>
-  [text, rows?.map(([label, value]) => `${label}: ${value}`).join('\n'), people?.map(({ name, did }) => `${name} ${did}`).join('\n'), note].filter((s): s is string => !!s);
+const sections = ({ text, rows, people, button, note }: Letter): string[] =>
+  [text, rows?.map(([label, value]) => `${label}: ${value}`).join('\n'), people?.map(({ name, did }) => `${name} ${did}`).join('\n'), button && `${button.label}: ${button.url}`, note].filter((s): s is string => !!s);
 
 const preview = (letter: Letter) => sections(letter).join(' ').replace(/\s+/g, ' ').slice(0, 140);
 
 export const emailText = (letter: Letter, stopUrl: string | null): string =>
-  `${letter.from}\n${letter.title}\n\n${sections(letter).join('\n\n')}\n\nOpen the CALFIT app to see more.\n\n--\nCALFIT by Callora, ${SITE}\n${stopUrl ? `Stop these emails: ${stopUrl}` : 'You can stop these emails in the app, under Notifications.'}`;
+  `${letter.from}\n${letter.title}\n\n${sections(letter).join('\n\n')}\n\nOpen the CALFIT app to see more.\n\n--\nCALFIT by Callora, ${SITE}\n${stopUrl ? `Stop these emails: ${stopUrl}` : (letter.why ?? 'You can stop these emails in the app, under Notifications.')}`;
 
 export const stopPage = (title: string, text: string, button?: string): string =>
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>CALFIT emails</title></head>' +

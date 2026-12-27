@@ -25,6 +25,27 @@ export class GymMemberLinkService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  // Connects trainer invitations sent to this email address to the person who signed in with it. Google has checked
+  // the address (only a verified email is stored), so it proves as much as a verified phone. The trainer still has to
+  // accept. Only INVITED, unlinked TRAINER rows; safe to run on every sign-in and twice.
+  async linkByEmail(userId: string, email: string): Promise<LinkedMembership[]> {
+    const rows = await this.prisma.gymMember.findMany({
+      where: { invitedEmail: email.toLowerCase(), userId: null, status: 'INVITED', role: 'TRAINER' },
+      select: { id: true, gymId: true },
+    });
+    const linked: LinkedMembership[] = [];
+    for (const row of rows) {
+      try {
+        const result = await this.prisma.gymMember.updateMany({ where: { id: row.id, userId: null, status: 'INVITED' }, data: { userId } });
+        if (result.count === 1) linked.push({ gymId: row.gymId, role: 'TRAINER' });
+      } catch (error) {
+        // Already a trainer row for this person in this gym: leave both for the owner to sort out.
+        if (!isUniqueViolation(error)) throw error;
+      }
+    }
+    return linked;
+  }
+
   // Connects gym memberships that were created for this phone number in advance (member import,
   // trainer invite) to the user who has just proven they own the number. Safe to run on every
   // sign-in and safe to run twice. OWNER rows and rows in any status other than INVITED are never touched.

@@ -4,6 +4,7 @@ import { isUuid } from '../common/uuid.js';
 import { issuesToException } from '../common/validation/validation-pipe.js';
 import { gymForbidden } from '../gyms/gym-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { looksAfter } from '../trainers/trainer-groups.service.js';
 import { ASSIGNMENT_SELECT, kindOf, kindWhere, toAssignmentView } from './assignment-view.js';
 import type { AssignmentView } from './assignment-view.js';
 import {
@@ -204,17 +205,13 @@ export class PlanSendingService {
     return member;
   }
 
-  // A trainer must be ACTIVE (requireStaff) and assigned to the member.
+  // A trainer must be ACTIVE (requireStaff) and look after the member: given one by one, or through a group.
   private async assertAssigned(
-    db: Pick<PrismaService, 'trainerAssignment'>,
+    db: Pick<PrismaService, 'trainerAssignment' | 'trainerGroupMember'>,
     staff: Staff,
     memberRowId: string,
   ): Promise<void> {
     if (staff.trainerRowId === null) throw memberNotAssigned();
-    const link = await db.trainerAssignment.findUnique({
-      where: { trainerId_memberId: { trainerId: staff.trainerRowId, memberId: memberRowId } },
-      select: { id: true },
-    });
-    if (!link) throw memberNotAssigned();
+    if (!(await looksAfter(db, staff.trainerRowId, memberRowId))) throw memberNotAssigned();
   }
 }

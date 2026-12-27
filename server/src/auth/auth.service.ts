@@ -86,6 +86,15 @@ export class AuthService {
     this.refreshTtlDays = readNumber(config, 'REFRESH_TTL_DAYS');
   }
 
+  // Trainer invitations sent to the Google email. Best effort, like the phone.
+  private async linkInvitedByEmail(userId: string, email: string): Promise<void> {
+    try {
+      await this.memberLinks.linkByEmail(userId, email);
+    } catch (error) {
+      this.logger.error('Could not link trainer invitations by email', error instanceof Error ? error.stack : String(error));
+    }
+  }
+
   // Never throws: linking is best effort and must not block sign-in. Anything that fails is
   // retried automatically at the next sign-in, because unlinked rows stay unlinked.
   private async linkInvitedMemberships(
@@ -128,6 +137,7 @@ export class AuthService {
     // Best effort: connect memberships that were created for this phone number since the last sign-in.
     // Only for a verified phone; a new account is linked when its phone is verified. Never throws.
     if (user.phone && user.phoneVerifiedAt) await this.linkInvitedMemberships(user.id, user.phone, client.ip);
+    if (user.email) await this.linkInvitedByEmail(user.id, user.email);
 
     const accessToken = await this.jwt.signAsync(
       { sub: user.id, sid: session.id },

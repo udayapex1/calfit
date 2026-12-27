@@ -30,8 +30,8 @@ export default function TrainerHome() {
         <LiftRequestsRow />
         <PushCard />
       </>}
-      empty={{ icon: Users, title: 'No members yet', text: 'The gym owner assigns members to you. They show up here.' }}
-      row={(m) => <Row left={<Avatar name={m.name} url={m.avatarUrl} />} title={m.name ?? 'Member'} sub={`With you since ${formatDay(dayOf(m.assignedAt))}`} onPress={() => router.push({ pathname: '/members/plans', params: { memberId: m.memberId, name: m.name ?? '' } })} />}
+      empty={{ icon: Users, title: 'No members yet', text: 'The gym owner gives you members, one by one or in groups. They show up here.' }}
+      row={(m) => <Row left={<Avatar name={m.name} url={m.avatarUrl} />} title={m.name ?? 'Member'} sub={m.groups.length ? m.groups.join(' · ') : `With you since ${formatDay(dayOf(m.assignedAt))}`} onPress={() => router.push({ pathname: '/members/plans', params: { memberId: m.memberId, name: m.name ?? '' } })} />}
     />
   )
 }

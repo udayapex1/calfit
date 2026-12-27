@@ -485,6 +485,7 @@ model Gym {
   holidays           GymHoliday[]
   members            GymMember[]
   trainerAssignments TrainerAssignment[]
+  trainerGroups      TrainerGroup[]
   plans              MembershipPlan[]
   memberFees         MemberFee[]
   payments           FeePayment[]
@@ -546,6 +547,8 @@ model GymMember {
   // Used for imported / invited people. When a user verifies this phone, link userId automatically.
   invitedPhone      String?
   invitedName       String?
+  // A trainer invited by email: linked to the person who signs in with Google with this address (Google checked it).
+  invitedEmail      String?
   whatsappConsent   Boolean          @default(false)
   whatsappConsentAt DateTime?
   joinedAt          DateTime? // start of membership at this gym
@@ -563,12 +566,16 @@ model GymMember {
   asTrainer       TrainerAssignment[]  @relation("AssignmentTrainer")
   asMember        TrainerAssignment[]  @relation("AssignmentMember")
   planAssignments PlanAssignment[]
+  groupsTrained   TrainerGroup[]       @relation("GroupTrainer")
+  groupsIn        TrainerGroupMember[] @relation("GroupMember")
 
   @@unique([gymId, userId, role])
   @@unique([gymId, invitedPhone, role])
+  @@unique([gymId, invitedEmail, role])
   @@index([gymId, role, status])
   @@index([userId])
   @@index([invitedPhone])
+  @@index([invitedEmail])
   @@map("gym_members")
 }
 
@@ -586,6 +593,38 @@ model TrainerAssignment {
   @@unique([trainerId, memberId])
   @@index([memberId])
   @@map("trainer_assignments")
+}
+
+// A named group of members, such as "Morning batch", with one trainer. Everyone in it counts as that trainer's
+// member, next to the members given to the trainer one by one. Without a trainer (removed) it waits for a new one.
+model TrainerGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  gymId     String   @db.Uuid
+  name      String
+  trainerId String?  @db.Uuid // GymMember with role TRAINER
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  gym     Gym                  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  trainer GymMember?           @relation("GroupTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
+  members TrainerGroupMember[]
+
+  @@unique([gymId, name])
+  @@index([trainerId])
+  @@map("trainer_groups")
+}
+
+model TrainerGroupMember {
+  groupId   String   @db.Uuid
+  memberId  String   @db.Uuid // GymMember with role MEMBER
+  createdAt DateTime @default(now())
+
+  group  TrainerGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member GymMember    @relation("GroupMember", fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, memberId])
+  @@index([memberId])
+  @@map("trainer_group_members")
 }
 
 // Bulk member import (Excel / CSV), with a result report for the preview screen.

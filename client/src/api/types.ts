@@ -242,13 +242,20 @@ export interface Trainer {
   avatarUrl: string | null
   phone: string | null
   phoneMasked: string | null
+  /** Invited by email, or the account's email. Only while ACTIVE or INVITED. */
+  email: string | null
   joinedAt: Instant | null
   addedAt: Instant
   removedAt: Instant | null
+  /** ACTIVE members, given one by one or through the trainer's groups. */
   assignedMembers: number
 }
 export interface TrainerAssignment { trainerId: string; memberId: string; assignedAt: Instant; created: boolean }
-export interface AssignedMember { memberId: string; userId: string | null; name: string | null; username: string | null; avatarUrl: string | null; assignedAt: Instant }
+/** `direct`: given to the trainer one by one. `groups`: the trainer's groups the member is in. */
+export interface AssignedMember { memberId: string; userId: string | null; name: string | null; username: string | null; avatarUrl: string | null; assignedAt: Instant; direct: boolean; groups: string[] }
+/** A named group of members with one trainer, or none while the owner picks a new one. */
+export interface TrainerGroup { groupId: string; name: string; trainer: { trainerId: string; name: string | null; avatarUrl: string | null } | null; memberCount: number; createdAt: Instant }
+export interface GroupMember { memberId: string; userId: string | null; name: string | null; username: string | null; avatarUrl: string | null; addedAt: Instant }
 export interface Author { userId: string; name: string | null }
 export interface Exercise { dayLabel: string; exerciseName: string; sets: number; reps: string; restSeconds: number | null; notes: string | null }
 export interface Meal {

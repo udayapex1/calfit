@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { conflict } from '../gyms/gym-errors.js';
 
 export const trainerExists = () =>
-  conflict('TRAINER_EXISTS', 'This phone number is already a trainer in this gym or has a pending trainer invitation.');
+  conflict('TRAINER_EXISTS', 'This person is already a trainer in this gym or has a pending trainer invitation.');
 
 export const trainerIsOwner = () =>
   conflict('TRAINER_IS_OWNER', 'You own this gym, so you can already create and send plans yourself.');

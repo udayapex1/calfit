@@ -22,7 +22,7 @@ ALTER TABLE blocks ADD CONSTRAINT blocks_no_self_block
 ALTER TABLE plan_assignments ADD CONSTRAINT plan_assignments_has_a_plan
   CHECK ("workoutPlanId" IS NOT NULL OR "dietPlanId" IS NOT NULL);
 ALTER TABLE gym_members ADD CONSTRAINT gym_members_has_identity
-  CHECK ("userId" IS NOT NULL OR "invitedPhone" IS NOT NULL);
+  CHECK ("userId" IS NOT NULL OR "invitedPhone" IS NOT NULL OR "invitedEmail" IS NOT NULL); -- email: 20270103000000_trainer_groups
 ALTER TABLE member_fees ADD CONSTRAINT member_fees_amounts_valid
   CHECK (amount >= 0 AND "amountPaid" >= 0);
 

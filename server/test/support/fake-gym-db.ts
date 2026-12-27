@@ -17,7 +17,10 @@ const num = (v: unknown): number => (v instanceof Date ? v.getTime() : (v as num
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, cond]) => {
     if (cond === undefined) return true;
+    if (key === 'OR') return (cond as Row[]).some((c) => matches(row, c));
+    if (key === 'AND') return (cond as Row[]).every((c) => matches(row, c));
     const actual = row[key];
+    if (cond !== null && typeof cond === 'object' && 'not' in (cond as Row)) return actual !== (cond as Row).not;
     if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
       const c = cond as Row;
       if ('in' in c) return (c.in as unknown[]).includes(actual);
@@ -74,6 +77,8 @@ export function makeGymDb() {
     appConfig: { findUnique: async () => null },
     user: {
       findUnique: async ({ where }: { where: Row }) => state.users.find((u) => matches(u, where)) ?? null,
+      findFirst: async ({ where }: { where: Row }) => state.users.find((u) => matches(u, where)) ?? null,
+      findMany: async ({ where }: { where: Row }) => state.users.filter((u) => matches(u, where)),
     },
     gym: {
       create: async ({ data }: { data: Row }) => {

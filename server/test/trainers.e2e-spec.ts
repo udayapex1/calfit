@@ -299,12 +299,102 @@ describe('assigning members', () => {
   });
 });
 
+describe('trainer invitations by email', () => {
+  it('links at a Google sign-in with that address, shows in /auth/me, and the trainer accepts', async () => {
+    const owner = await adult('eo');
+    const gym = await createGym(owner.token, 'Email Gym');
+    const email = `coach.${tag}@example.com`;
+
+    expect((await api('POST', `/gyms/${gym.id}/trainers`, { token: owner.token, body: { name: 'No Contact' } })).status).toBe(400);
+    const invited = await api('POST', `/gyms/${gym.id}/trainers`, { token: owner.token, body: { name: 'Email Coach', email: email.toUpperCase() } });
+    expect(invited.status).toBe(201);
+    expect(invited.json).toMatchObject({ status: 'INVITED', registered: false, email, phone: null });
+    expect((await api('POST', `/gyms/${gym.id}/trainers`, { token: owner.token, body: { name: 'Again', email } })).json.code).toBe('TRAINER_EXISTS');
+    // Resending waits a few minutes after the first send.
+    expect((await api('POST', `/gyms/${gym.id}/trainers/${invited.json.trainerId}/resend`, { token: owner.token })).json.code).toBe('INVITE_SENT_RECENTLY');
+
+    // The coach signs up with Google using that address (no phone needed).
+    const phone = newPhone();
+    const signed = await api('POST', '/auth/google', { body: { idToken: `fake-google:${phone.slice(1)}:${email}`, acceptedTerms: true } });
+    expect(signed.status).toBe(200);
+    const token = signed.json.accessToken as string;
+    const me = await api('GET', '/auth/me', { token });
+    expect((me.json.gyms as Json[]).find((g) => g.gymId === gym.id)).toMatchObject({ role: 'TRAINER', status: 'INVITED' });
+    await api('PUT', '/users/me/profile', { token, body: { name: 'Email Coach', username: `e2e${tag}ec`, dateOfBirth: dobFor(28) } });
+    expect((await api('POST', `/gyms/${gym.id}/trainer-invitation/accept`, { token })).json).toMatchObject({ gymId: gym.id, status: 'ACTIVE' });
+    expect((await api('GET', `/gyms/${gym.id}/trainers/me/members`, { token })).status).toBe(200);
+    await prisma.user.updateMany({ where: { id: signed.json.user.id }, data: { phone } }); // so the clean-up finds it
+  });
+
+  it('tells someone who already has an account at once', async () => {
+    const owner = await adult('ea');
+    const gym = await createGym(owner.token, 'Notice Gym');
+    const coach = await adult('ek');
+    const email = `known.${tag}@example.com`;
+    await prisma.user.update({ where: { id: coach.id }, data: { email } });
+    const invited = await api('POST', `/gyms/${gym.id}/trainers`, { token: owner.token, body: { name: 'Known Coach', email } });
+    expect(invited.json).toMatchObject({ registered: true, status: 'INVITED' });
+    expect(await prisma.notification.count({ where: { userId: coach.id, type: 'TRAINER_INVITE' } })).toBe(1);
+    await prisma.notification.deleteMany({ where: { userId: coach.id } });
+  });
+});
+
+describe('trainer groups', () => {
+  it("counts a group's members as the trainer's, for the list and for sending plans", async () => {
+    const owner = await adult('go');
+    const gym = await createGym(owner.token, 'Group Gym');
+    const t = await activeTrainer(owner, gym, 'gt');
+    const [a, b, c] = [await adult('ga'), await adult('gb'), await adult('gc')];
+    const [aRow, bRow, cRow] = [await activeMember(owner, gym, a), await activeMember(owner, gym, b), await activeMember(owner, gym, c)];
+    const path = `/gyms/${gym.id}/trainer-groups`;
+
+    // The owner only.
+    expect((await api('POST', path, { token: t.person.token, body: { name: 'Morning batch' } })).status).toBe(403);
+    const made = await api('POST', path, { token: owner.token, body: { name: 'Morning batch', trainerId: t.trainerId, memberIds: [aRow, bRow] } });
+    expect(made.status).toBe(201);
+    expect(made.json).toMatchObject({ name: 'Morning batch', trainer: { trainerId: t.trainerId }, memberCount: 2 });
+    const groupId = made.json.groupId as string;
+    expect((await api('POST', path, { token: owner.token, body: { name: 'Morning batch' } })).json.code).toBe('GROUP_NAME_TAKEN');
+    expect((await api('PUT', `${path}/${groupId}/members`, { token: owner.token, body: { memberIds: [t.trainerId] } })).json.code).toBe('MEMBER_NOT_ACTIVE');
+
+    // Directly given as well: one row per member, with the group named.
+    expect((await api('PUT', `/gyms/${gym.id}/trainers/${t.trainerId}/members/${aRow}`, { token: owner.token })).status).toBe(201);
+    const mine = (await api('GET', `/gyms/${gym.id}/trainers/me/members`, { token: t.person.token })).json.items as Json[];
+    expect(mine.map((m) => [m.memberId, m.direct, m.groups]).sort()).toEqual([[aRow, true, ['Morning batch']], [bRow, false, ['Morning batch']]].sort());
+    const listed = (await api('GET', `/gyms/${gym.id}/trainers`, { token: owner.token })).json.items as Json[];
+    expect(listed.find((x) => x.trainerId === t.trainerId)?.assignedMembers).toBe(2);
+
+    // Plans: b only through the group; c not at all.
+    const w = await api('POST', `/gyms/${gym.id}/workout-templates`, { token: t.person.token, body: { title: 'Push', exercises: [{ exerciseName: 'Bench press', sets: 3, reps: '10' }] } });
+    expect(w.status).toBe(201);
+    const plan = (memberId: string) => api('POST', `/gyms/${gym.id}/members/${memberId}/plans`, { token: t.person.token, body: { workoutTemplateId: w.json.templateId } });
+    expect((await plan(bRow)).status).toBe(201);
+    expect((await plan(cRow)).json.code).toBe('MEMBER_NOT_ASSIGNED');
+    expect((await api('PUT', `${path}/${groupId}/members`, { token: owner.token, body: { memberIds: [cRow, bRow] } })).json).toEqual({ added: 1 });
+    expect((await plan(cRow)).status).toBe(201);
+    expect((await api('DELETE', `${path}/${groupId}/members/${cRow}`, { token: owner.token })).status).toBe(204);
+    expect((await plan(cRow)).json.code).toBe('MEMBER_NOT_ASSIGNED');
+
+    const members = (await api('GET', `${path}/${groupId}/members`, { token: owner.token })).json.items as Json[];
+    expect(new Set(members.map((m) => m.memberId))).toEqual(new Set([aRow, bRow]));
+
+    // Removing the trainer leaves the group waiting for a new one; the group can be renamed and deleted.
+    expect((await api('DELETE', `/gyms/${gym.id}/trainers/${t.trainerId}`, { token: owner.token })).status).toBe(204);
+    expect(((await api('GET', path, { token: owner.token })).json.items as Json[])[0]).toMatchObject({ groupId, trainer: null, memberCount: 2 });
+    expect((await api('PATCH', `${path}/${groupId}`, { token: owner.token, body: { name: 'Evening batch' } })).json.name).toBe('Evening batch');
+    expect((await api('PATCH', `${path}/${groupId}`, { token: owner.token, body: { trainerId: t.trainerId } })).json.code).toBe('TRAINER_NOT_ACTIVE');
+    expect((await api('DELETE', `${path}/${groupId}`, { token: owner.token })).status).toBe(204);
+    expect((await api('GET', path, { token: owner.token })).json.items).toEqual([]);
+  });
+});
+
 describe('audit privacy', () => {
   it('keeps trainer audit metadata to the agreed fields', async () => {
     const users = await prisma.user.findMany({ where: { phone: { in: phones } }, select: { id: true } });
     const audits = await prisma.auditLog.findMany({ where: { actorId: { in: users.map((u) => u.id) }, action: { startsWith: 'trainer.' } } });
     const agreed: Record<string, string[]> = {
-      'trainer.invited': ['reInvited'],
+      'trainer.invited': ['byEmail', 'byPhone', 'reInvited'],
+      'trainer.invite_resent': [],
       'trainer.accepted': [],
       'trainer.removed': ['previousStatus', 'unassignedMembers'],
       'trainer.member_assigned': ['memberId', 'trainerId'],
