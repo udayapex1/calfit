@@ -147,7 +147,7 @@ function Prompt({ b, busy, join }: { b: AuraBoard; busy: boolean; join: (k: 'cit
     </View>
   )
   if (b.scope === 'CITY' && !b.city) return box('No city yet', 'Your gym has not set its city, so there is no city board for it.')
-  if (b.scope === 'CITY' && !b.joined.city) return box(`Compete with\nall of ${b.city}`, 'Every gym in your city on one board. People at other gyms will see your name, gym and rank.', { t: 'Join the city board', on: () => join('cityBoard') })
+  if (b.scope === 'CITY' && !b.joined.city) return box(`Compete with\nall of ${b.city}`, 'Every gym in your city on one board. People at other gyms will see your name, gym and rank, and can find you by name.', { t: 'Join the city board', on: () => join('cityBoard') })
   if (b.board === 'STRENGTH' && (!b.joined.strength || b.needsBodyWeight)) return box("You're not\non this board", 'Add your body weight and join the strength board. Your weight is never shown to anyone.', { t: 'Set up strength', on: () => router.push('/aura-settings') })
   if (b.board === 'VOLUME' && !b.joined.volume) return box("You're not\non this board", 'Only members who opt in are ranked by volume. Your gym will see your total.', { t: 'Join this board', on: () => join('volumeBoard') })
   if (b.weightClass && !b.myClass) return box('No weight class', 'Set your body weight to compare with people your size.', { t: 'Add body weight', on: () => router.push('/aura-settings') })

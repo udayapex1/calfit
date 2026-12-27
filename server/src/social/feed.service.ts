@@ -26,7 +26,7 @@ export class FeedService {
 
   // The posts of one person that I may see. An unknown person simply has none.
   ofPerson(me: string, userId: string, query: PageQuery) {
-    return this.page(me, { AND: [visiblePosts(me), { authorId: userId }] }, query);
+    return this.page(me, { AND: [visiblePosts(me), { authorId: userId, kind: { not: 'GYM' } }] }, query);
   }
 
   // One post, for a tapped notification.
@@ -42,13 +42,14 @@ export class FeedService {
   // Hype: a like with a level from 1 to 3. Holding the button raises it; the author hears about the first one.
   async like(me: string, postId: string, on: boolean, level = 1) {
     const post = isUuid(postId)
-      ? await this.prisma.post.findFirst({ where: { AND: [visiblePosts(me), { id: postId }] }, select: { authorId: true } })
+      ? await this.prisma.post.findFirst({ where: { AND: [visiblePosts(me), { id: postId }] }, select: { authorId: true, kind: true } })
       : null;
     if (!post) throw postNotFound();
     if (on) {
       const added = await this.prisma.like.createMany({ data: [{ userId: me, postId, level }], skipDuplicates: true });
       if (added.count === 0) await this.prisma.like.updateMany({ where: { userId: me, postId }, data: { level } });
-      if (added.count === 1 && post.authorId !== me) await this.tellAuthor(me, post.authorId, postId);
+      // A gym's post would buzz its owner for the whole gym; the dashboard shows the count.
+      if (added.count === 1 && post.authorId !== me && post.kind !== 'GYM') await this.tellAuthor(me, post.authorId, postId);
     } else {
       await this.prisma.like.deleteMany({ where: { userId: me, postId } });
     }
@@ -69,7 +70,7 @@ export class FeedService {
     this.media.cleanSoon();
   }
 
-  private async page(me: string, where: Prisma.PostWhereInput, { limit, cursor }: PageQuery) {
+  async page(me: string, where: Prisma.PostWhereInput, { limit, cursor }: PageQuery) {
     // By time, not by the position of the last post: that post may have left the feed since.
     const last = cursor ? await this.prisma.post.findUnique({ where: { id: cursor }, select: { id: true, createdAt: true } }) : null;
     if (cursor && !last) throw issuesToException([{ message: 'Invalid cursor', path: ['cursor'] }]);

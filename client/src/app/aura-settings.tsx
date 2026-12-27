@@ -14,7 +14,7 @@ import { color } from '@/theme'
 
 type Flag = 'cityBoard' | 'strengthBoard' | 'volumeBoard'
 const FLAGS: [Flag, string, string][] = [
-  ['cityBoard', 'City board', 'Ranked with every gym in your city. People at other gyms see your name, gym and rank.'],
+  ['cityBoard', 'City board', 'Ranked with every gym in your city. People at other gyms see your name, gym and rank, and can find you by name.'],
   ['strengthBoard', 'Strength board', 'Your verified lifts, adjusted for body weight. Your body weight is never shown.'],
   ['volumeBoard', 'Volume board', 'Your total weight lifted on check-in days. Your gym sees your total.'],
 ]

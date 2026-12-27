@@ -14,7 +14,7 @@ export const postSelect = (me: string) =>
     records: true,
     media: { select: { url: true, width: true, height: true }, orderBy: { sortOrder: 'asc' }, take: 1 },
     author: { select: { id: true, name: true, username: true, avatarUrl: true } },
-    gym: { select: { name: true } },
+    gym: { select: { id: true, name: true, logoUrl: true, photos: { select: { url: true }, orderBy: { sortOrder: 'asc' }, take: 1 } } },
     workout: { select: { lifts: { select: { id: true, exercise: true, weightKg: true, reps: true, performedOn: true, status: true } } } },
     badge: { select: { badge: { select: { code: true, name: true, streakThreshold: true } } } },
     likes: { where: { userId: me }, select: { userId: true, level: true } },
@@ -51,7 +51,9 @@ export function toPost(me: string, p: PostRow) {
     photo: p.media[0] ?? null,
     records,
     badge: badge ? { code: badge.code, name: badge.name, threshold: badge.streakThreshold } : null,
-    gymName: p.gym?.name ?? null, // only a check-in names the gym, and only friends see those
+    gymName: p.gym?.name ?? null, // a check-in names the gym (only friends see those), and so does a gym's post
+    // Posted by a gym: show the gym, not the owner who wrote it.
+    byGym: p.kind === 'GYM' && p.gym ? { gymId: p.gym.id, name: p.gym.name, photoUrl: p.gym.logoUrl ?? p.gym.photos[0]?.url ?? null } : null,
     likesCount: p._count.likes,
     commentsCount: p._count.comments,
     likedByMe: p.likes.length > 0,

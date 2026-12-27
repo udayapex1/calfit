@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import {
-  Building2, CalendarCheck, ChevronsUpDown, ClipboardList, Dumbbell, House, IndianRupee, LayoutGrid, LogOut, Megaphone, MessageSquareText, MessagesSquare, QrCode, UserRoundCheck, Users, UsersRound, type LucideIcon,
+  Building2, CalendarCheck, ChevronsUpDown, ClipboardList, Dumbbell, House, IndianRupee, LayoutGrid, LogOut, Megaphone, MessageSquareText, MessagesSquare, Newspaper, QrCode, UserRoundCheck, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { signOut, useMe, useSignedIn } from './api'
@@ -21,6 +21,7 @@ const Trainers = lazy(() => import('./pages/Trainers'))
 const Templates = lazy(() => import('./pages/Templates'))
 const Notices = lazy(() => import('./pages/Notices'))
 const Community = lazy(() => import('./pages/Community'))
+const GymPosts = lazy(() => import('./pages/GymPosts'))
 const Lifts = lazy(() => import('./pages/Lifts'))
 const GymSettings = lazy(() => import('./pages/GymSettings'))
 const CheckInScreen = lazy(() => import('./pages/CheckInScreen'))
@@ -38,6 +39,7 @@ const NAV: NavItem[] = [
   ['/trainers', 'Trainers', UsersRound],
   ['/templates', 'Plans', ClipboardList],
   ['/notices', 'Notices', Megaphone],
+  ['/posts', 'Posts', Newspaper],
   ['/community', 'Gym chat', MessagesSquare],
   ['/lifts', 'Lifts', Dumbbell],
   ['/gym', 'Gym settings', Building2],
@@ -57,6 +59,7 @@ function page(parts: string[], params: URLSearchParams) {
     case 'templates': return <Templates kind={b === 'diet' ? 'DIET' : 'WORKOUT'} templateId={parts[2]} />
     case 'notices': return <Notices />
     case 'community': return <Community />
+    case 'posts': return <GymPosts />
     case 'lifts': return <Lifts />
     case 'gym': return <GymSettings />
     case 'new-gym': return <CreateGym />

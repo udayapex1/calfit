@@ -394,8 +394,8 @@ export interface Person extends PersonName { isPrivate: boolean; relation: Relat
 export interface PostRecord extends LiftSet { exercise: string; name: string; performedOn: Day; verified: boolean; previousKg: number | null }
 export interface FeedPost {
   postId: string
-  /** POST is one that the person wrote. The others are made by the server. */
-  kind: 'POST' | 'RECORD' | 'BADGE' | 'CHECK_IN'
+  /** POST is one that the person wrote; GYM one that a gym's owner wrote as the gym. The others are made by the server. */
+  kind: 'POST' | 'RECORD' | 'BADGE' | 'CHECK_IN' | 'GYM'
   createdAt: Instant
   author: PersonName
   isMine: boolean
@@ -404,6 +404,8 @@ export interface FeedPost {
   records: PostRecord[]
   badge: { code: string; name: string; threshold: number } | null
   gymName: string | null
+  /** Posted by a gym: show the gym in place of the person. */
+  byGym: { gymId: string; name: string; photoUrl: string | null } | null
   likesCount: number
   commentsCount: number
   likedByMe: boolean

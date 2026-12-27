@@ -25,6 +25,7 @@ const TYPES = {
   'PUT /users/me/photo': '{ avatarUrl: string | null }',
   'DELETE /users/me/photo': '{ avatarUrl: string | null }',
   'POST /posts': 'FeedPost',
+  'POST /gyms/{gymId}/posts': 'FeedPost',
   'GET /posts/{postId}': 'FeedPost',
   'GET /posts/{postId}/comments': 'Page<PostComment>',
   'POST /posts/{postId}/comments': 'PostComment',

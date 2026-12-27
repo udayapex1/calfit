@@ -43,8 +43,13 @@ export class PeopleService {
   // By the exact username: anyone, because they gave it to me.
   async search(me: string, q: string) {
     const part = q.replace(/[\\%_]/g, '\\$&'); // "_" is common in usernames and would match any letter
+    // A name, a username, or the gym they train at.
     const byName: Prisma.UserWhereInput = {
-      OR: [{ name: { contains: part, mode: 'insensitive' } }, { username: { contains: part.toLowerCase() } }],
+      OR: [
+        { name: { contains: part, mode: 'insensitive' } },
+        { username: { contains: part.toLowerCase() } },
+        { gymMemberships: { some: { status: 'ACTIVE', role: 'MEMBER', gym: { name: { contains: part, mode: 'insensitive' } } } } },
+      ],
     };
     const rows = await this.prisma.user.findMany({
       where: {
@@ -52,7 +57,8 @@ export class PeopleService {
         id: { not: me },
         OR: [
           { username: q.toLowerCase() },
-          { AND: [byName, { OR: [followedBy(me), { privacy: 'PUBLIC', OR: [{ isDiscoverable: true }, inMyGyms(me)] }] }] },
+          // Outside my gyms only those who chose to be found, or who joined the city board (it shows them to the city).
+          { AND: [byName, { OR: [followedBy(me), { privacy: 'PUBLIC', OR: [{ isDiscoverable: true }, { cityBoard: true }, inMyGyms(me)] }] }] },
         ],
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],

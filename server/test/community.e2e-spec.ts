@@ -88,6 +88,7 @@ afterAll(async () => {
       await prisma.otpRequest.deleteMany({ where: { phone: { in: phones } } });
       await prisma.dataDeletionRequest.deleteMany({ where: { userId: { in: ids } } });
       await prisma.report.deleteMany({ where: { reporterId: { in: ids } } });
+      await prisma.comment.deleteMany({ where: { authorId: { in: ids } } });
       await prisma.user.deleteMany({ where: { id: { in: ids } } }); // streaks, events and badges cascade
     }
   } finally {
@@ -307,5 +308,62 @@ describe('hype', () => {
     expect((await put(b, `/posts/${postId}/like`)).json).toMatchObject({ myHype: 1 });
     expect((await get(b, `/posts/${postId}`)).json).toMatchObject({ myHype: 1, likedByMe: true });
     expect((await del(b, `/posts/${postId}/like`)).json).toMatchObject({ likedByMe: false, likesCount: 0, myHype: 0 });
+  });
+});
+
+describe('gym posts', () => {
+  it('shows what the owner posts as the gym to its members only, without buzzing the owner', async () => {
+    const owner = await adult('po');
+    const [a, outsider] = [await adult('pa'), await adult('px')];
+    const gym = await createGym(owner.token, 'Post Gym');
+    await activate(owner, gym, a);
+
+    expect((await post(a, `/gyms/${gym.id}/posts`, { caption: 'Not mine to post' })).status).toBe(403);
+    const made = await post(owner, `/gyms/${gym.id}/posts`, { caption: 'New squat racks are in!' });
+    expect(made.status).toBe(201);
+    expect(made.json).toMatchObject({ kind: 'GYM', caption: 'New squat racks are in!', byGym: { gymId: gym.id, name: gym.name } });
+    const id = made.json.postId as string;
+
+    // Both feeds of a member show it, whatever they follow.
+    for (const scope of ['following', 'gym']) {
+      const feed = (await get(a, `/users/me/feed?scope=${scope}`)).json.items as Json[];
+      expect(feed.find((p) => p.postId === id)?.byGym?.name).toBe(gym.name);
+    }
+    expect(((await get(outsider, '/users/me/feed?scope=following')).json.items as Json[]).some((p) => p.postId === id)).toBe(false);
+    expect((await get(outsider, `/posts/${id}`)).status).toBe(404);
+    // Not on the owner's own profile.
+    expect(((await get(a, `/people/${owner.id}/posts`)).json.items as Json[] | undefined ?? []).some((p) => p.postId === id)).toBe(false);
+
+    // Members hype and comment; the owner gets no push for it and sees the counts on the dashboard.
+    expect((await put(a, `/posts/${id}/like`, { level: 2 })).status).toBe(200);
+    expect((await post(a, `/posts/${id}/comments`, { body: 'Finally!' })).status).toBe(201);
+    expect(await prisma.notification.count({ where: { userId: owner.id, type: { in: ['LIKE', 'COMMENT'] } } })).toBe(0);
+    const mine = (await get(owner, `/gyms/${gym.id}/posts`)).json.items as Json[];
+    expect(mine.map((p) => [p.postId, p.likesCount, p.commentsCount])).toEqual([[id, 1, 1]]);
+    expect((await get(a, `/gyms/${gym.id}/posts`)).status).toBe(403);
+
+    expect((await del(a, `/gyms/${gym.id}/posts/${id}`)).status).toBe(403);
+    expect((await del(owner, `/gyms/${gym.id}/posts/${id}`)).status).toBe(204);
+    expect(((await get(a, '/users/me/feed?scope=following')).json.items as Json[]).some((p) => p.postId === id)).toBe(false);
+    expect((await del(owner, `/gyms/${gym.id}/posts/${id}`)).status).toBe(404);
+  });
+});
+
+describe('search', () => {
+  it('finds people at other gyms only when they joined the city board, also by gym name', async () => {
+    const [me, them] = [await adult('sm'), await adult('st')];
+    const theirs = await createGym((await adult('so')).token, 'Faraway Barbell');
+    await prisma.gymMember.create({ data: { gymId: theirs.id, userId: them.id, role: 'MEMBER', status: 'ACTIVE' } });
+    const name = (await prisma.user.findUniqueOrThrow({ where: { id: them.id } })).name!;
+    const found = async (q: string) => ((await get(me, `/users/me/people/search?q=${encodeURIComponent(q)}`)).json.items as Json[]).some((p) => p.userId === them.id);
+
+    expect(await found(name)).toBe(false);
+    expect(await found('Faraway Barbell')).toBe(false);
+    await prisma.user.update({ where: { id: them.id }, data: { cityBoard: true } });
+    expect(await found(name)).toBe(true);
+    expect(await found('Faraway Barbell')).toBe(true);
+    // A private profile stays hidden.
+    await prisma.user.update({ where: { id: them.id }, data: { privacy: 'PRIVATE' } });
+    expect(await found(name)).toBe(false);
   });
 });

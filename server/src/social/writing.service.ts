@@ -97,7 +97,7 @@ export class WritingService {
       throw tooMany('TOO_MANY_COMMENTS', 'You have written many comments today. Please try again tomorrow.');
     }
     const row = await this.prisma.comment.create({ data: { postId, authorId: me, body }, select: COMMENT });
-    if (post.authorId !== me) {
+    if (post.authorId !== me && post.kind !== 'GYM') {
       const since = new Date(Date.now() - COMMENT_PUSH_MINUTES * 60_000);
       const told = await this.prisma.notification.count({
         where: { userId: post.authorId, type: 'COMMENT', createdAt: { gte: since }, data: { path: ['postId'], equals: postId } },
@@ -133,9 +133,9 @@ export class WritingService {
     return this.people.report(me, 'COMMENT', commentId, dto);
   }
 
-  private async visiblePost(me: string, postId: string): Promise<{ authorId: string }> {
+  private async visiblePost(me: string, postId: string): Promise<{ authorId: string; kind: string }> {
     const post = isUuid(postId)
-      ? await this.prisma.post.findFirst({ where: { AND: [visiblePosts(me), { id: postId }] }, select: { authorId: true } })
+      ? await this.prisma.post.findFirst({ where: { AND: [visiblePosts(me), { id: postId }] }, select: { authorId: true, kind: true } })
       : null;
     if (!post) throw postNotFound();
     return post;

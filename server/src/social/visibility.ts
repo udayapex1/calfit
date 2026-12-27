@@ -40,28 +40,40 @@ const achievements: Prisma.PostWhereInput = { kind: { in: ['RECORD', 'BADGE'] } 
 const written = { kind: 'POST' } satisfies Prisma.PostWhereInput;
 
 const live: Prisma.PostWhereInput = { status: 'ACTIVE', deletedAt: null };
+
+// What a gym's owner posts as the gym: its members see it, however they set up their own sharing.
+export const fromMyGyms = (me: string): Prisma.PostWhereInput => ({
+  kind: 'GYM',
+  gym: { members: { some: { userId: me, status: 'ACTIVE' } } },
+});
 const mine = (me: string): Prisma.PostWhereInput => ({ authorId: me });
 const fromFriends = (me: string): Prisma.PostWhereInput => ({
   kind: 'CHECK_IN',
   author: { ...reachable(me), ...friendOf(me), shareCheckIns: true },
 });
 
-// The posts of people I follow, and my own.
+// The posts of people I follow, my own, and those of my gyms.
 export const followingFeed = (me: string): Prisma.PostWhereInput => ({
   ...live,
   OR: [
-    mine(me),
+    { ...mine(me), kind: { not: 'GYM' } },
+    fromMyGyms(me),
     { ...written, author: { ...reachable(me), ...followedBy(me) } },
     { ...achievements, author: { ...reachable(me), ...followedBy(me), shareAchievements: true } },
     fromFriends(me),
   ],
 });
 
-// Posts and new records of people with a public profile in my gyms.
+// Posts and new records of people with a public profile in my gyms, and what my gyms post.
 export const gymFeed = (me: string): Prisma.PostWhereInput => ({
   ...live,
-  author: { ...inMyGyms(me), OR: [{ id: me }, { ...reachable(me), privacy: 'PUBLIC' }] },
-  OR: [written, { kind: 'RECORD', author: { OR: [{ id: me }, { shareAchievements: true }] } }],
+  OR: [
+    {
+      author: { ...inMyGyms(me), OR: [{ id: me }, { ...reachable(me), privacy: 'PUBLIC' }] },
+      OR: [written, { kind: 'RECORD', author: { OR: [{ id: me }, { shareAchievements: true }] } }],
+    },
+    fromMyGyms(me),
+  ],
 });
 
 // Any post I may open, like or report.
@@ -69,6 +81,7 @@ export const visiblePosts = (me: string): Prisma.PostWhereInput => ({
   ...live,
   OR: [
     mine(me),
+    fromMyGyms(me),
     { ...written, author: { ...reachable(me), OR: [{ privacy: 'PUBLIC' }, followedBy(me)] } },
     { ...achievements, author: { ...reachable(me), shareAchievements: true, OR: [{ privacy: 'PUBLIC' }, followedBy(me)] } },
     fromFriends(me),

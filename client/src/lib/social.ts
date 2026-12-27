@@ -8,6 +8,7 @@ export const relationText = (r: Relation) => (r.friends ? 'Friend' : r.followsMe
 /** The first line of a post, after the person's name. */
 export function postTitle(p: Pick<FeedPost, 'kind' | 'records' | 'badge'>) {
   if (p.kind === 'POST') return ''
+  if (p.kind === 'GYM') return 'Your gym'
   if (p.kind === 'CHECK_IN') return 'checked in'
   if (p.kind === 'BADGE') return `earned the ${p.badge?.name ?? 'streak'} badge`
   return p.records.length > 1 ? `set ${p.records.length} new records` : 'set a new record'

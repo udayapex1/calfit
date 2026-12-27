@@ -2083,7 +2083,7 @@ export interface paths {
         };
         /**
          * Find people
-         * @description By part of a name or username: public profiles in my gyms or that chose to be found, and people I follow. An exact username finds anyone. Never people under 18, and never by phone number. At most 30.
+         * @description By part of a name, username or gym: public profiles in my gyms, that chose to be found or joined the city board, and people I follow. An exact username finds anyone. Never people under 18, and never by phone number. At most 30.
          */
         get: operations["MySocialController_search"];
         put?: never;
@@ -2497,6 +2497,44 @@ export interface paths {
         /** Report a comment to CALFIT */
         post: operations["FeedController_reportComment"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gyms/{gymId}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The gym's own posts, newest first (owner) */
+        get: operations["GymPostsController_list"];
+        put?: never;
+        /**
+         * Post as the gym (owner)
+         * @description Shown as the gym in the Home feed of every active member. No notification. Up to 5 a day.
+         */
+        post: operations["GymPostsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gyms/{gymId}/posts/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take down one of the gym's posts (owner) */
+        delete: operations["GymPostsController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9101,6 +9139,78 @@ export interface operations {
             };
             /** @description TOO_MANY_REPORTS */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GymPostsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                gymId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { items: Post[], nextCursor } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GymPostsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id?: string;
+                    caption?: string;
+                    photo?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description Post */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GymPostsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gymId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description POST_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

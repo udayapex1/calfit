@@ -45,7 +45,7 @@ export class MySocialController {
   @ApiOperation({
     summary: 'Find people',
     description:
-      'By part of a name or username: public profiles in my gyms or that chose to be found, and people I follow. An exact ' +
+      'By part of a name, username or gym: public profiles in my gyms, that chose to be found or joined the city board, and people I follow. An exact ' +
       'username finds anyone. Never people under 18, and never by phone number. At most 30.',
   })
   @ApiQuery({ name: 'q', required: true, example: 'riya' })

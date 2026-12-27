@@ -14,7 +14,7 @@ import { color } from '@/theme'
 const OPTIONS = [
   { key: 'shareAchievements', title: 'Records and badges', text: 'In the feed and on your profile.', adult: false },
   { key: 'shareCheckIns', title: 'Check-ins', text: 'Friends see when you check in, and at which gym. Friends are people who follow you and whom you follow.', adult: true },
-  { key: 'isDiscoverable', title: 'Let others find me by name', text: 'Also people outside your gyms. Your phone number is never shown.', adult: true },
+  { key: 'isDiscoverable', title: 'Let others find me by name', text: 'Also people outside your gyms. Joining the city board does this too. Your phone number is never shown.', adult: true },
 ] as const
 
 export default function SharingScreen() {

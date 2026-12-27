@@ -120,6 +120,7 @@ enum PostKind {
   RECORD
   BADGE
   CHECK_IN
+  GYM // written by the owner, shown as the gym to its members
 }
 
 enum ContentStatus {

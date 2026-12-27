@@ -13,6 +13,7 @@ export const RECORD_POST_MAX_DAYS_BACK = 7;
 export const REPEAT_NOTICE_HOURS = 24;
 
 export const MAX_POSTS_PER_DAY = 20;
+export const MAX_GYM_POSTS_PER_DAY = 5; // posts as the gym, per gym
 export const MAX_COMMENTS_PER_DAY = 200;
 export const MAX_CAPTION = 500;
 export const MAX_COMMENT = 300;

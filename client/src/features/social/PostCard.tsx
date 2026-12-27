@@ -43,7 +43,8 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
   const remove = useDeletePost(() => { setMenu(false); toast('Post deleted'); onDeleted?.() })
   const { author, caption, photo, records, badge, likedByMe, likesCount, commentsCount } = post
   const open = alone ? undefined : () => router.push({ pathname: '/posts/[id]', params: { id: post.postId } })
-  const name = post.isMine ? 'You' : (author.name ?? author.username ?? 'Someone')
+  const gym = post.byGym
+  const name = gym ? gym.name : post.isMine ? 'You' : (author.name ?? author.username ?? 'Someone')
   const hype = (on: boolean, level = 1) => {
     if (like.isPending) return
     if (on) void Haptics.impactAsync(level > 1 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light).catch(() => {})
@@ -73,12 +74,12 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
     last.current = t
   }
   const title = postTitle(post)
-  const textOnly = post.kind === 'POST' && !photo && !!caption
+  const textOnly = (post.kind === 'POST' || post.kind === 'GYM') && !photo && !!caption
   return (
     <View style={{ gap: 10 }}>
       <View style={s.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel={[name, title, ago(post.createdAt)].filter(Boolean).join(', ')} accessibilityHint="Opens the profile" onPress={() => openPerson(author.userId)} style={({ pressed }) => [s.who, pressed && { opacity: 0.7 }]}>
-          <Avatar name={author.name} url={author.avatarUrl} size={38} />
+        <Pressable accessibilityRole="button" accessibilityLabel={[name, title, ago(post.createdAt)].filter(Boolean).join(', ')} accessibilityHint={gym ? 'Opens your gym' : 'Opens the profile'} onPress={() => (gym ? router.navigate('/member/community') : openPerson(author.userId))} style={({ pressed }) => [s.who, pressed && { opacity: 0.7 }]}>
+          {gym ? <Avatar name={gym.name} url={gym.photoUrl} size={38} /> : <Avatar name={author.name} url={author.avatarUrl} size={38} />}
           <View style={{ flex: 1 }}>
             <T w={7} numberOfLines={1}>{name}</T>
             {!!title && <T s={14} c={color.mute} numberOfLines={1}>{title}</T>}
@@ -142,7 +143,7 @@ export function PostCard({ post, alone, onDeleted }: { post: FeedPost; alone?: b
         )}
       </View>
       {post.isMine
-        ? <Confirm open={menu} onClose={() => setMenu(false)} title="Delete this post?" text={post.kind === 'POST' ? 'The post, its photo and its comments are deleted for everyone.' : 'It leaves the feed for everyone. Your record, badge or check-in stays.'} action="Delete post" danger busy={remove.isPending} onConfirm={() => remove.mutate(post.postId)} />
+        ? <Confirm open={menu} onClose={() => setMenu(false)} title="Delete this post?" text={post.kind === 'POST' || post.kind === 'GYM' ? 'The post, its photo and its comments are deleted for everyone.' : 'It leaves the feed for everyone. Your record, badge or check-in stays.'} action="Delete post" danger busy={remove.isPending} onConfirm={() => remove.mutate(post.postId)} />
         : <ReportSheet open={menu} onClose={() => setMenu(false)} about="posts" id={post.postId} />}
     </View>
   )

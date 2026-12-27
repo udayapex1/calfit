@@ -43,11 +43,11 @@ People write posts themselves, with or without a photo. The server makes the oth
 
 ## GET /users/me/feed: Activity feed
 
-`scope=following` (default): my own posts, and posts, records and badges of people I follow, and check-ins of friends who share them. `scope=gym`: written posts and new records of people with a public profile in my gyms. A friend is someone I follow who follows me back.
+`scope=following` (default): my own posts, and posts, records and badges of people I follow, and check-ins of friends who share them. `scope=gym`: written posts and new records of people with a public profile in my gyms. Both scopes also hold the posts of my gyms (see Gym posts). A friend is someone I follow who follows me back.
 
 Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer items than asked for; only `nextCursor: null` means the end.
 
-`kind` is `POST` (`caption`, `photo` or both), `RECORD` (`records` has the lifts), `BADGE` (`badge`) or `CHECK_IN` (`gymName`). `previousKg` is the weight of the record before, or null for a first record. A record that the gym declined leaves the feed. Errors: `VALIDATION_FAILED` (400).
+`kind` is `POST` (`caption`, `photo` or both), `RECORD` (`records` has the lifts), `BADGE` (`badge`), `CHECK_IN` (`gymName`) or `GYM` (written by the gym: show `byGym` in place of `author`). `previousKg` is the weight of the record before, or null for a first record. A record that the gym declined leaves the feed. Errors: `VALIDATION_FAILED` (400).
 
 **Success response** `200 OK`
 
@@ -80,6 +80,7 @@ Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer item
       ],
       "badge": null,
       "gymName": null,
+      "byGym": null,
       "likesCount": 0,
       "commentsCount": 0,
       "likedByMe": false,
@@ -92,7 +93,7 @@ Query: `scope`, `limit` (1-50, default 20), `cursor`. A page can hold fewer item
 
 ## GET /users/me/people/search: Find people
 
-Query: `q`, 2 to 60 characters, with or without a leading `@`. Matches part of a name or username of public profiles in my gyms, public profiles that switched on `isDiscoverable`, and people I follow. The exact username finds anyone. People under 18 and blocked people are never found, and phone numbers are never searched. At most 30 results. Errors: `VALIDATION_FAILED` (400).
+Query: `q`, 2 to 60 characters, with or without a leading `@`. Matches part of a name, a username or the name of the gym someone trains at. It finds public profiles in my gyms, public profiles that switched on `isDiscoverable` or joined the city board (`cityBoard`), and people I follow. The exact username finds anyone. People under 18 and blocked people are never found, and phone numbers are never searched. At most 30 results. Errors: `VALIDATION_FAILED` (400).
 
 **Success response** `200 OK`
 
@@ -325,6 +326,7 @@ The posts that I may see, newest first. Query: `limit`, `cursor`.
       ],
       "badge": null,
       "gymName": null,
+      "byGym": null,
       "likesCount": 0,
       "commentsCount": 0,
       "likedByMe": false,
@@ -669,6 +671,7 @@ Same body as for a person.
   "records": [],
   "badge": null,
   "gymName": null,
+  "byGym": null,
   "likesCount": 0,
   "commentsCount": 0,
   "likedByMe": false,
@@ -703,6 +706,7 @@ The same shape as in the feed. Errors: `POST_NOT_FOUND` (404).
   "records": [],
   "badge": null,
   "gymName": null,
+  "byGym": null,
   "likesCount": 0,
   "commentsCount": 0,
   "likedByMe": false,
@@ -826,3 +830,48 @@ A photo uploaded with the purpose `AVATAR`. The photo before it is deleted. Erro
   "avatarUrl": null
 }
 ```
+
+## POST /gyms/{gymId}/posts: Post as the gym (owner)
+
+The owner posts as the gym from the dashboard. Every active member of the gym sees these posts in both feeds (`kind` `GYM`, with `byGym` set), whatever they follow; nobody else does. Members can hype and comment, but the owner gets no notification for it. They never show on the owner's own profile.
+
+The same body as `POST /posts`. Up to 5 a day per gym; deleting one does not give its slot back. Errors: `GYM_FORBIDDEN` (403) for anyone but the owner, `TOO_MANY_POSTS` (429).
+
+**Success response** `201 Created`
+
+```json
+{
+  "postId": "0b8f7f5e-9d43-4c47-a0f4-5d39c2a1f7e0",
+  "kind": "GYM",
+  "createdAt": "2026-12-27T09:12:00.000Z",
+  "author": {
+    "userId": "6f1d2c1e-3b5a-4f1e-9a7c-2d8e4b6a1c90",
+    "name": "Vikram Singh",
+    "username": "vikram",
+    "avatarUrl": null
+  },
+  "isMine": true,
+  "caption": "New squat racks are in!",
+  "photo": null,
+  "records": [],
+  "badge": null,
+  "gymName": "Iron Den",
+  "byGym": {
+    "gymId": "3c2b1a90-8f7e-4d6c-b5a4-938271605f4e",
+    "name": "Iron Den",
+    "photoUrl": null
+  },
+  "likesCount": 0,
+  "commentsCount": 0,
+  "likedByMe": false,
+  "myHype": 0
+}
+```
+
+## GET /gyms/{gymId}/posts: The gym's posts (owner)
+
+Newest first, paged like the feed: `{ items: Post[], nextCursor }`. Errors: `GYM_FORBIDDEN` (403).
+
+## DELETE /gyms/{gymId}/posts/{postId}: Take down a gym post (owner)
+
+Also one an earlier owner wrote. `204 No Content`, or `POST_NOT_FOUND` (404).
