@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://calfit-r7ro.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://api.calfit.co.in",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "839826826286-oo1vtkul0vkj9jharh22rrkjjjqs6ici.apps.googleusercontent.com",
         "EXPO_PUBLIC_TERMS_URL": "https://calfit.callora.co.in/terms/",
         "EXPO_PUBLIC_PRIVACY_URL": "https://calfit.callora.co.in/privacy/"
@@ -22,7 +22,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://calfit-r7ro.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://api.calfit.co.in",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "839826826286-oo1vtkul0vkj9jharh22rrkjjjqs6ici.apps.googleusercontent.com",
         "EXPO_PUBLIC_TERMS_URL": "https://calfit.callora.co.in/terms/",
         "EXPO_PUBLIC_PRIVACY_URL": "https://calfit.callora.co.in/privacy/"

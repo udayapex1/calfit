@@ -1,0 +1,4 @@
+api.calfit.co.in {
+	encode zstd gzip
+	reverse_proxy api:3000
+}

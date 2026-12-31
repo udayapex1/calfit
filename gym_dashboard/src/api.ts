@@ -8,7 +8,7 @@ import { toast } from './toast'
 export { ApiError, errorText }
 export { hasCode, fieldErrors, NetworkError } from '@shared/errors.ts'
 
-const API = `${(import.meta.env.VITE_API_URL || 'https://calfit-r7ro.onrender.com').replace(/\/+$/, '')}/api/v1`
+const API = `${(import.meta.env.VITE_API_URL || 'https://api.calfit.co.in').replace(/\/+$/, '')}/api/v1`
 const KEY = 'calfit.dashboard.session'
 
 const read = (): Session | null => {
