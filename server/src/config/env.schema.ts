@@ -16,7 +16,7 @@ const envObjectSchema = z
     // X-Forwarded-For entries come from the caller and could be faked.
     TRUST_PROXY_HOPS: intWithDefault(0, 0, 10),
     // Websites allowed to call the API from a browser (the gym owner dashboard), comma separated, for example
-    // "https://dashboard.calfit.callora.co.in,http://localhost:5173". Empty: no website may (the app is not a website).
+    // "https://dashboard.calfit.co.in,http://localhost:5173". Empty: no website may (the app is not a website).
     WEB_ORIGINS: z
       .string()
       .default('')

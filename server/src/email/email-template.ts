@@ -1,8 +1,10 @@
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export const SITE = 'https://calfit.callora.co.in';
-const IMAGES = `${SITE}/email`; // calfit-site/email. Mail programs show neither SVG nor images inside the message.
+export const SITE = 'https://www.calfit.co.in';
+// calfit-site/email, served by Caddy on the API server (deploy/vps/Caddyfile), so the images do not depend on the website.
+// Mail programs show neither SVG nor images inside the message.
+const IMAGES = 'https://api.calfit.co.in/email';
 
 // The colour and picture of the header. Each picture is a file of calfit-site/email with the same name.
 const LOOKS = { due: '#FFBD59', paid: '#B5EBC3', friends: '#B7A0FB', welcome: '#A9CAFF', notice: '#FFE24A' } as const;

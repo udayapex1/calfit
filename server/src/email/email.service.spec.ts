@@ -41,7 +41,7 @@ describe('EmailService', () => {
     const [message] = batches[0]!;
     expect(message).toMatchObject({ from: 'CALFIT <no@x.in>', to: ['a@x.in'], reply_to: 'help@x.in', subject: 'A <b> notice' });
     expect(message!.html).not.toMatch(/<script>|A <b>|<b>(Gym|k|v|did|n)|<b><b>/);
-    expect(message!.html).toContain('https://calfit.callora.co.in/email/notice.png');
+    expect(message!.html).toContain('https://api.calfit.co.in/email/notice.png');
     for (const part of ['<b>Gym', '<script>x</script>', '<b>k: <b>v', '<b> <b>did', '<b>n']) expect(message!.text).toContain(part);
     const url = /<(.*)>/.exec((message!.headers as Record<string, string>)['List-Unsubscribe']!)![1]!;
     expect(url).toMatch(/^https:\/\/api\.x\.in\/api\/v1\/email\/stop\//);

@@ -67,7 +67,7 @@ export default function Login() {
               <button className="rounded-full bg-ink px-4 text-sm font-bold text-white">Dev sign-in</button>
             </form>
           )}
-          <p className="mt-6 text-xs text-mute">By continuing you accept the <a className="underline" href="https://calfit.callora.co.in/terms/" target="_blank" rel="noreferrer">Terms</a> and <a className="underline" href="https://calfit.callora.co.in/privacy/" target="_blank" rel="noreferrer">Privacy Policy</a>.</p>
+          <p className="mt-6 text-xs text-mute">By continuing you accept the <a className="underline" href="https://www.calfit.co.in/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="underline" href="https://www.calfit.co.in/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</p>
         </div>
       </Card>
     </main>
