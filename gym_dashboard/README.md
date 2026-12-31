@@ -2,7 +2,7 @@
 
 The website where gym owners run their gym: members, join requests, attendance, fees and payments, WhatsApp fee reminders, trainers, workout and diet plans, notices, lifts, gym settings and the check-in QR screen.
 
-It is a static site (Vite + React). It talks to the same API as the app (`https://calfit-r7ro.onrender.com`). Owners sign in with Google.
+It is a static site (Vite + React). It talks to the same API as the app (`https://api.calfit.co.in`). Owners sign in with Google.
 
 ## Run it on your computer
 
@@ -12,7 +12,7 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-`npm run dev` uses `.env.development`, which points to a local API on port 3000. To use the live API instead, run `VITE_API_URL=https://calfit-r7ro.onrender.com npm run dev`.
+`npm run dev` uses `.env.development`, which points to a local API on port 3000. To use the live API instead, run `VITE_API_URL=https://api.calfit.co.in npm run dev`.
 
 In dev mode the login page also shows a "Dev sign-in" box. It only works with a local server that has `GOOGLE_TOKEN_VERIFIER=fake`. It is never in the built site.
 

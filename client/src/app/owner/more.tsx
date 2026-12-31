@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router'
-import { Building2, CalendarOff, ClipboardList, Copy, Dumbbell, FileUp, Megaphone, QrCode, Share2, ShieldCheck, Tags, TrendingUp, Trophy, User, UserRoundCheck, UserRoundPlus, Users, type LucideIcon } from 'lucide-react-native'
+import { Building2, CalendarOff, ClipboardList, Copy, Dumbbell, FileUp, Megaphone, Newspaper, QrCode, Share2, ShieldCheck, Tags, TrendingUp, Trophy, User, UserRoundCheck, UserRoundPlus, Users, UsersRound, type LucideIcon } from 'lucide-react-native'
 import * as Clipboard from 'expo-clipboard'
 import { Share, View } from 'react-native'
 
@@ -44,9 +44,11 @@ export default function More() {
         <Item icon={UserRoundCheck} title="Join requests" sub={gym?.pendingJoinRequests ? `${gym.pendingJoinRequests} waiting` : 'None waiting'} href="/gym/requests" />
         <Item icon={CalendarOff} title="Holidays" href="/gym/holidays" />
         <Item icon={Megaphone} title="Notices" href="/notices" />
+        <Item icon={Newspaper} title="Posts" sub="Post as your gym in every member's feed" href="/gym/posts" />
       </Section>
       <Section title="Coaching">
         <Item icon={Dumbbell} title="Trainers" href="/trainers" />
+        <Item icon={UsersRound} title="Trainer groups" sub="Give many members to a trainer at once" href="/trainers/groups" />
         <Item icon={ClipboardList} title="Workout and diet templates" href="/templates" />
         <Item icon={Trophy} title="Leaderboard" sub="Best lifts in your gym" href="/leaderboard" />
         <Item icon={ShieldCheck} title="Lifts to verify" href="/gym/lifts" />

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { request } from './client'
-import { queryClient, usePages, useWrite, type BodyOf } from './query'
+import { gymPath, queryClient, usePages, useWrite, type BodyOf } from './query'
 import type { FeedPost, Liked, Page, Person, PersonName, PersonProfile, PostComment, Sharing } from './types'
 
 import { patchPost } from '@/lib/social'
@@ -66,6 +66,16 @@ export const useDeletePost = (onDone: () => void) =>
 export type NewPost = BodyOf<'/api/v1/posts', 'post'>
 export const useCreatePost = (onDone: () => void, onFail: (e: unknown) => void) =>
   useWrite<() => Promise<NewPost>, FeedPost>({ run: async (body) => request('/posts', { method: 'POST', body: await body() }), refresh: [['feed']], onDone, onFail })
+
+// Posts as the gym, by its owner: shown to every member in the Home feed
+
+const gymPostsKey = (gymId: string) => ['gym', gymId, 'posts']
+export const useGymPosts = (gymId: string) => usePages<FeedPost>(gymPostsKey(gymId), gymPath(gymId, '/posts'))
+export const useCreateGymPost = (gymId: string, onDone: () => void, onFail: (e: unknown) => void) =>
+  useWrite<() => Promise<NewPost>, FeedPost>({ gymId, run: async (body) => request(gymPath(gymId, '/posts'), { method: 'POST', body: await body() }), refresh: [gymPostsKey(gymId), ['feed']], onDone, onFail })
+/** Any post of the gym, also one an earlier owner wrote. */
+export const useTakeDownGymPost = (gymId: string, onDone: () => void) =>
+  useWrite<string, void>({ run: (id) => request(gymPath(gymId, `/posts/${id}`), { method: 'DELETE' }), refresh: [gymPostsKey(gymId), ['feed']], onDone: (_, id) => { patch(id, () => null); onDone() } })
 
 const commentsKey = (postId: string) => ['comments', postId]
 export const useComments = (postId: string) => usePages<PostComment>(commentsKey(postId), `/posts/${encodeURIComponent(postId)}/comments`, { limit: 50 }, !!postId)

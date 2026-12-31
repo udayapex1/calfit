@@ -30,7 +30,7 @@ function csp(api: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const api = new URL(env.VITE_API_URL || 'https://calfit-r7ro.onrender.com').origin
+  const api = new URL(env.VITE_API_URL || 'https://api.calfit.co.in').origin
   return {
     base: './',
     plugins: [react(), tailwindcss(), csp(api)],

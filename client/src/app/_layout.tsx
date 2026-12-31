@@ -107,7 +107,7 @@ function Navigation() {
           'gyms', 'join', 'create-gym', 'verify-phone', 'notifications', 'notices', 'account', 'edit-profile', 'streak', 'share', 'my-fees', 'my-plan/[id]',
           'gym/edit', 'gym/info', 'gym/requests', 'gym/holidays', 'gym/trends', 'gym/quiet',
           'members/[id]', 'members/add', 'members/import', 'members/imports', 'members/import-detail', 'members/send-plan', 'members/plans',
-          'fees/[id]', 'fees/give', 'fees/plans', 'trainers/index', 'trainers/[id]', 'trainers/add',
+          'fees/[id]', 'fees/give', 'fees/plans', 'trainers/index', 'trainers/[id]', 'trainers/add', 'trainers/groups/index', 'trainers/groups/new', 'trainers/groups/[id]', 'gym/posts',
           'templates/index', 'templates/view', 'templates/edit', 'broadcast',
           'profile', 'leaderboard', 'workouts/index', 'workouts/log', 'workouts/[id]', 'records/[exercise]', 'gym/lifts',
           'plans', 'explore', 'activity', 'sharing', 'notification-settings', 'people/[id]', 'people/connections', 'posts/new', 'posts/[id]',
