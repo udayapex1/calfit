@@ -32,6 +32,15 @@ const config: ExpoConfig = {
   android: {
     package: 'com.calfit.app',
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#B7A0FB' },
+    // Added by templates and libraries but never used. Photos come through the system picker, files stay in app storage.
+    blockedPermissions: [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.USE_BIOMETRIC',
+      'android.permission.USE_FINGERPRINT',
+      'android.permission.DUMP',
+    ],
     // Expo push on Android needs a Firebase config file. Leave it unset to build without push.
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
   },

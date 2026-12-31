@@ -182,8 +182,7 @@ We use trusted companies to run CALFIT. They process data only for us, only for 
 | Provider | What for |
 |---|---|
 | Google | Sign-in, and push notifications through Firebase Cloud Messaging |
-| Render | Our servers |
-| Neon | Our database |
+| OVHcloud | Our server and database, in Mumbai, India |
 | Cloudinary | Storing and delivering photos and videos. A photo or video can be opened by anyone who has its exact web address, which is long and hard to guess |
 | Expo | Delivering push notifications |
 | Resend | Sending emails |
@@ -212,7 +211,7 @@ We never send marketing messages without asking you first.
 
 ## 10. Where your data is stored
 
-Our servers and service providers may store data **outside India**. Wherever it is stored, we protect it as this policy describes, and we do not transfer it to any country the Government of India restricts.
+Our server and database are **in India** (Mumbai). Some of our service providers, such as Cloudinary for photos and videos and Google for sign-in and notifications, may store data **outside India**. Wherever it is stored, we protect it as this policy describes, and we do not transfer it to any country the Government of India restricts.
 
 ---
 
