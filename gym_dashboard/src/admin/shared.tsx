@@ -28,6 +28,8 @@ export function describe(e: AuditEntry): string {
   switch (e.action) {
     case 'subscription.payment_recorded':
       return `Recorded ${rupees(Number(m.amount ?? 0))} for ${m.months} ${m.months === 1 ? 'month' : 'months'} (${METHOD[s('method') as PayMethod] ?? s('method')}), paid until ${day(s('paidUntil'))}`
+    case 'subscription.paid_online':
+      return `Paid ${rupees(Number(m.amount ?? 0))} online for ${m.months} ${m.months === 1 ? 'month' : 'months'} (${METHOD[s('method') as PayMethod] ?? s('method')}), paid until ${day(s('paidUntil'))}`
     case 'subscription.admin_updated': {
       const from = PLAN[s('fromStatus') as PlanStatus]?.[0] ?? s('fromStatus')
       const to = PLAN[s('toStatus') as PlanStatus]?.[0] ?? s('toStatus')

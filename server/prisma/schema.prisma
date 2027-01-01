@@ -89,6 +89,13 @@ enum FeeStatus {
   WAIVED
 }
 
+enum PaymentOrderStatus {
+  PENDING // created at Cashfree, not paid yet (a failed try can be retried until it expires)
+  PAID
+  EXPIRED
+  FAILED // Cashfree refused to create it
+}
+
 enum PaymentMethod {
   CASH
   UPI
@@ -499,6 +506,7 @@ model Gym {
   posts              Post[]
   subscription       GymSubscription?
   invoices           GymInvoice[]
+  paymentOrders      GymPaymentOrder[]
   reminderSettings   GymReminderSettings?
   broadcasts         Broadcast[]
   messageLogs        WhatsAppMessageLog[]
@@ -1395,6 +1403,32 @@ model GymInvoice {
 
   @@index([gymId, createdAt(sort: Desc)])
   @@map("gym_invoices")
+}
+
+// One try by an owner to pay CALFIT online (Cashfree). Only Cashfree's signed webhook, or Cashfree's own answer
+// when asked about the order, marks it PAID; that adds the paid period and the invoice once.
+model GymPaymentOrder {
+  id            String             @id @default(uuid()) @db.Uuid
+  orderId       String             @unique // the order_id sent to Cashfree
+  gymId         String             @db.Uuid
+  userId        String             @db.Uuid // the owner who started it, plain id
+  months        Int
+  amount        Decimal            @db.Decimal(10, 2)
+  status        PaymentOrderStatus @default(PENDING)
+  cfOrderId     String?
+  cfPaymentId   String?
+  paymentGroup  String? // upi, credit_card, net_banking ...
+  failureReason String?
+  invoiceId     String?            @unique @db.Uuid
+  expiresAt     DateTime
+  paidAt        DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@index([gymId, createdAt(sort: Desc)])
+  @@map("gym_payment_orders")
 }
 
 // A gym that asked for a demo on the website (www.calfit.co.in). Public form: no account needed.

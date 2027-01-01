@@ -127,7 +127,7 @@ export default function GymDetail({ gymId }: { gymId: string }) {
                         {items.map((i) => (
                           <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                             <span><span className="block font-bold">{rupees(i.amount)} · {i.method ? METHOD[i.method] : 'Online'}</span>
-                              <span className="block text-sm text-mute">{day(i.periodStart)} to {day(i.periodEnd)}{i.reference ? ` · Ref ${i.reference}` : ''}{i.note ? ` · ${i.note}` : ''}</span></span>
+                              <span className="block text-sm text-mute">{day(i.periodStart)} to {day(i.periodEnd)}{i.reference ? ` · Ref ${i.reference}` : ''}{i.note ? ` · ${i.note}` : ''}{i.providerPaymentId ? ` · Cashfree ${i.providerPaymentId}` : ''}</span></span>
                             <span className="text-sm text-mute">{i.paidAt ? `Paid ${day(i.paidAt)}` : i.status}</span>
                           </li>
                         ))}

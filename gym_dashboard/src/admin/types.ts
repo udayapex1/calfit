@@ -47,6 +47,7 @@ export interface Invoice {
   method: PayMethod | null
   reference: string | null
   note: string | null
+  providerPaymentId: string | null // Cashfree's payment id, for payments made online
   paidAt: string | null
   createdAt: string
 }

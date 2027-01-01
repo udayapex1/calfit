@@ -8,7 +8,7 @@ import type { activitySchema } from './admin.schemas.js';
 
 const DAY = 86_400_000;
 const ADMIN_ACTIONS = [
-  'gym.admin_suspended', 'gym.admin_reactivated', 'subscription.admin_updated', 'subscription.payment_recorded',
+  'gym.admin_suspended', 'gym.admin_reactivated', 'subscription.admin_updated', 'subscription.payment_recorded', 'subscription.paid_online',
   'user.admin_suspended', 'user.admin_reactivated', 'demo_request.updated',
 ];
 const SERIES_DAYS = 30;

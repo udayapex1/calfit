@@ -192,6 +192,7 @@ function PlanCard({ g }: { g: Gym }) {
         <Row k="WhatsApp messages" v={`${s.monthlyMessageLimit.toLocaleString('en-IN')} a month`} />
       </dl>
       {s.status === 'READ_ONLY' && <p className="mt-3 text-sm font-bold">Changes are off until the plan is paid. Members can still check in.</p>}
+      <Button sm variant="light" className="mt-4" onClick={() => { window.location.hash = '/billing' }}>{s.status === 'TRIAL' ? 'See plans' : 'Pay or renew'}</Button>
     </Card>
   )
 }

@@ -4,6 +4,7 @@ import { AdminApiKeyGuard } from '../admin/admin-api-key.guard.js';
 import { AdminController } from '../admin/admin.controller.js';
 import { AdminPanelController } from '../admin/admin-panel.controller.js';
 import { DemoRequestsController } from '../demo-requests/demo-requests.controller.js';
+import { BillingController, CashfreeWebhookController } from '../billing/billing.controller.js';
 import { AppController } from '../app.controller.js';
 import { HealthController } from '../health/health.controller.js';
 import { AuthMeController } from './auth-me.controller.js';
@@ -30,6 +31,13 @@ describe('public routes', () => {
   it('keeps the website demo form public, and nothing else in its controller', () => {
     expect(isPublic(DemoRequestsController.prototype.create)).toBe(true);
     expect(Object.getOwnPropertyNames(DemoRequestsController.prototype).sort()).toEqual(['constructor', 'create']);
+  });
+
+  it('keeps only the Cashfree webhook public among billing routes', () => {
+    expect(isPublic(CashfreeWebhookController.prototype.webhook)).toBe(true);
+    expect(Object.getOwnPropertyNames(CashfreeWebhookController.prototype).sort()).toEqual(['constructor', 'webhook']);
+    expect(isPublic(BillingController)).toBe(false);
+    for (const name of ['summary', 'checkout', 'check'] as const) expect(isPublic(BillingController.prototype[name])).toBe(false);
   });
 
   it('keeps every admin panel route behind sign-in (and the admin guard)', () => {

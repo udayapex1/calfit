@@ -9,7 +9,7 @@ function setup(sub: Record<string, unknown>) {
   const update = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ ...sub, ...data }));
   const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'inv1', gstAmount: 0, ...data }));
   const audit = vi.fn(async () => ({}));
-  const tx = { gymSubscription: { findUnique: async () => sub, update }, gymInvoice: { create }, auditLog: { create: audit } };
+  const tx = { $queryRaw: async () => [], gymSubscription: { findUnique: async () => sub, update }, gymInvoice: { create }, auditLog: { create: audit } };
   const prisma = { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) };
   const service = new AdminBillingService(prisma as never, new AdminService(prisma as never));
   return { service, update, create, audit };

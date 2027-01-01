@@ -86,6 +86,20 @@ const envObjectSchema = z
     PUBLIC_URL: blankAsUnset(z.string().trim().min(1)),
     RENDER_EXTERNAL_URL: blankAsUnset(z.string().trim().min(1)),
 
+    // --- CALFIT subscription payments (Cashfree) ---
+    // Both keys are needed; without them owners cannot pay online (admins can still record payments by hand).
+    // Use the Test keys with sandbox. The secret also signs Cashfree's webhooks.
+    CASHFREE_ENV: z.enum(['sandbox', 'production']).default('sandbox'),
+    CASHFREE_CLIENT_ID: blankAsUnset(z.string().trim().min(1)),
+    CASHFREE_CLIENT_SECRET: blankAsUnset(z.string().trim().min(1)),
+    // Where Cashfree sends the owner back after paying.
+    DASHBOARD_URL: z
+      .string()
+      .trim()
+      .default('https://dashboard.calfit.co.in')
+      .transform((v) => v.replace(/\/+$/, ''))
+      .refine((v) => /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v), 'DASHBOARD_URL must be an origin like https://dashboard.example.com'),
+
     // --- WhatsApp ---
     // disabled: nothing is ever sent. console: development and tests only; logs one masked line instead of sending.
     // Real providers are added here when one is chosen.
@@ -131,6 +145,15 @@ export const envSchema = envObjectSchema
   .refine((env) => !(env.NODE_ENV === 'production' && env.WHATSAPP_PROVIDER === 'console'), {
     message: 'WHATSAPP_PROVIDER=console is for development only; use disabled or a real WhatsApp provider in production',
     path: ['WHATSAPP_PROVIDER'],
+  })
+  // Test payments must never make a real gym paid.
+  .refine((env) => !(env.NODE_ENV === 'production' && env.CASHFREE_CLIENT_ID && env.CASHFREE_ENV === 'sandbox'), {
+    message: 'CASHFREE_ENV=sandbox is for development only; use production keys with CASHFREE_ENV=production',
+    path: ['CASHFREE_ENV'],
+  })
+  .refine((env) => !env.CASHFREE_CLIENT_ID === !env.CASHFREE_CLIENT_SECRET, {
+    message: 'Set both CASHFREE_CLIENT_ID and CASHFREE_CLIENT_SECRET, or neither',
+    path: ['CASHFREE_CLIENT_SECRET'],
   });
 
 export type Env = z.infer<typeof envSchema>;

@@ -8,7 +8,8 @@ import type { Env } from './config/env.schema.js';
 import { createRequestLogger } from './common/logging/request-logger.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: the payment webhook's signature is checked on the exact bytes Cashfree sent.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
 
   // Log HTTP requests and attach a request ID.
   app.use(createRequestLogger());

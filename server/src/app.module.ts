@@ -32,6 +32,7 @@ import { TrainersModule } from './trainers/trainers.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { DemoRequestsModule } from './demo-requests/demo-requests.module.js';
+import { BillingModule } from './billing/billing.module.js';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { DemoRequestsModule } from './demo-requests/demo-requests.module.js';
     NotificationsModule,
     AdminModule,
     DemoRequestsModule,
+    BillingModule,
   ],
   controllers: [AppController],
   providers: [

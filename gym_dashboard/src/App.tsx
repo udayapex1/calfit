@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import {
-  Building2, CalendarCheck, ChevronsUpDown, ClipboardList, Dumbbell, House, IndianRupee, LayoutGrid, LogOut, Megaphone, MessageSquareText, MessagesSquare, Newspaper, QrCode, ShieldCheck, UserRoundCheck, Users, UsersRound, type LucideIcon,
+  Building2, CalendarCheck, ChevronsUpDown, CreditCard, ClipboardList, Dumbbell, House, IndianRupee, LayoutGrid, LogOut, Megaphone, MessageSquareText, MessagesSquare, Newspaper, QrCode, ShieldCheck, UserRoundCheck, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { signOut, useMe, useSignedIn } from './api'
@@ -25,6 +25,7 @@ const Community = lazy(() => import('./pages/Community'))
 const GymPosts = lazy(() => import('./pages/GymPosts'))
 const Lifts = lazy(() => import('./pages/Lifts'))
 const GymSettings = lazy(() => import('./pages/GymSettings'))
+const Billing = lazy(() => import('./pages/Billing'))
 const CheckInScreen = lazy(() => import('./pages/CheckInScreen'))
 const CreateGym = lazy(() => import('./pages/CreateGym'))
 const SetupProfile = lazy(() => import('./pages/SetupProfile'))
@@ -45,6 +46,7 @@ const NAV: NavItem[] = [
   ['/community', 'Gym chat', MessagesSquare],
   ['/lifts', 'Lifts', Dumbbell],
   ['/gym', 'Gym settings', Building2],
+  ['/billing', 'Plan & billing', CreditCard],
   ['/qr', 'Check-in screen', QrCode],
 ]
 
@@ -64,6 +66,7 @@ function page(parts: string[], params: URLSearchParams) {
     case 'posts': return <GymPosts />
     case 'lifts': return <Lifts />
     case 'gym': return <GymSettings />
+    case 'billing': return <Billing />
     case 'new-gym': return <CreateGym />
     default: return <Card><h1 className="text-2xl font-extrabold">Page not found</h1><Button className="mt-3" onClick={() => { window.location.hash = '/' }}>Back to Today</Button></Card>
   }
@@ -123,9 +126,9 @@ function Shell({ parts, params }: { parts: string[]; params: URLSearchParams }) 
           <a href="#/"><Logo size={20} /></a>
           <button type="button" onClick={() => setGyms(true)} className="flex min-w-0 items-center gap-1 rounded-full border border-line bg-white px-4 py-2 text-sm font-bold"><span className="truncate">{gym.data?.name ?? '…'}</span><ChevronsUpDown size={14} /></button>
         </div>
-        {why && <p role="status" className="mb-4 rounded-2xl bg-danger-wash p-3 text-sm font-bold text-danger">{why}</p>}
-        {sub?.status === 'TRIAL' && sub.trialDaysLeft !== null && sub.trialDaysLeft <= 14 && <p className="mb-4 rounded-2xl bg-lemon p-3 text-sm font-bold">Free trial: {sub.trialDaysLeft} {sub.trialDaysLeft === 1 ? 'day' : 'days'} left.</p>}
-        {sub?.status === 'GRACE' && <p className="mb-4 rounded-2xl bg-sun p-3 text-sm font-bold">Your subscription has ended. Renew soon to keep making changes.</p>}
+        {why && <p role="status" className="mb-4 rounded-2xl bg-danger-wash p-3 text-sm font-bold text-danger">{why}{sub?.status === 'READ_ONLY' && section !== '/billing' && <a href="#/billing" className="ml-2 underline">Pay now</a>}</p>}
+        {sub?.status === 'TRIAL' && sub.trialDaysLeft !== null && sub.trialDaysLeft <= 14 && <p className="mb-4 rounded-2xl bg-lemon p-3 text-sm font-bold">Free trial: {sub.trialDaysLeft} {sub.trialDaysLeft === 1 ? 'day' : 'days'} left.{section !== '/billing' && <a href="#/billing" className="ml-2 underline">Choose a plan</a>}</p>}
+        {sub?.status === 'GRACE' && <p className="mb-4 rounded-2xl bg-sun p-3 text-sm font-bold">Your subscription has ended. Renew soon to keep making changes.{section !== '/billing' && <a href="#/billing" className="ml-2 underline">Renew now</a>}</p>}
         <motion.div key={parts.join('/')} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="mx-auto max-w-[1280px]">
           <Suspense fallback={<Spinner />}>{gym.error ? <ErrorBox error={gym.error} onRetry={gym.refetch} /> : page(parts, params)}</Suspense>
         </motion.div>
