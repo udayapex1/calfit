@@ -139,6 +139,25 @@ const featureHtml = () => `<!doctype html><html><head><style>${base}
   ${crop('home', [52, 573, 1132, 491], { x: 500, y: 300, w: 300, rot: -8, r: 26, z: 20 })}
   <div class="grain"></div></body></html>`
 
+// ---------- LinkedIn banners ----------
+// Flat and light like the app itself: cream, ink type, the app's avatar colours and a straight home screen.
+// k scales everything from the 1128x191 company layout; the text starts at tx, clear of LinkedIn's logo or profile photo.
+const bannerHtml = ({ w, h, k, tx, ax }) => {
+  const oy = Math.round((h - 191 * k) / 2)
+  const av = (t, bg, x, y, s) => `<div style="position:absolute;left:${ax + x * k}px;top:${oy + y * k}px;width:${s * k}px;height:${s * k}px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${s * k * 0.34}px;color:#1B1826">${t}</div>`
+  return `<!doctype html><html><head><style>${base}
+  body{width:${w}px;height:${h}px;background:#FBF9F5}
+  .t{position:absolute;left:${tx}px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;color:#1B1826}
+  .t h1{margin:0;font-size:${40 * k}px;line-height:1;letter-spacing:${-1.2 * k}px;color:#1B1826}
+  .t p{margin-top:${12 * k}px;font-weight:500;font-size:${16 * k}px;color:#6B6678}
+  </style></head><body>
+  <div class="t"><h1>Fitness hits different<br/><span style="color:#6A48DD">together.</span></h1><p>Streaks, circles and your whole gym in one app</p></div>
+  ${av('IV', '#FFBD59', 0, 70, 40)}${av('AM', '#B5EBC3', 60, 40, 46)}${av('NJ', '#A9CAFF', 40, 120, 38)}${av('DM', '#FFA8F5', 96, 96, 46)}
+  <div style="position:absolute;left:${ax + 180 * k}px;top:${oy + 26 * k}px;width:${206 * k}px;height:${h}px;border-radius:${26 * k}px ${26 * k}px 0 0;border:${5 * k}px solid #1B1826;border-bottom:0;overflow:hidden;background:#FBF9F5">
+    <div class="home" style="width:100%;height:100%;background-size:100% auto;background-position:0 ${6 * k}px"></div></div>
+  </body></html>`
+}
+
 // Status bars take the colour of the top of each screen.
 const tintStatusBars = () => Promise.all([...document.querySelectorAll('.screen')].map((el) => new Promise((done) => {
   const url = getComputedStyle(el.querySelector('.shot')).backgroundImage.slice(5, -2)
@@ -176,4 +195,16 @@ console.log('wrote feature-graphic/calfit-feature-1024x500.png')
 await load(`<!doctype html><style>*{margin:0}body{width:512px;height:512px}img{width:512px;height:512px;display:block}</style><img src="${icon}"/>`, 512, 512)
 await page.screenshot({ path: join(root, 'icon', 'calfit-icon-512.png') })
 console.log('wrote icon/calfit-icon-512.png')
+// LinkedIn: company page cover (1128x191) and personal profile cover (1584x396), at twice the size for sharp screens.
+const banners = [
+  ['calfit-linkedin-company-1128x191', { w: 1128, h: 191, k: 1, tx: 345, ax: 700 }],
+  ['calfit-linkedin-profile-1584x396', { w: 1584, h: 396, k: 1.55, tx: 400, ax: 940 }],
+]
+for (const [name, o] of banners) {
+  await page.setViewport({ width: o.w, height: o.h, deviceScaleFactor: 2 })
+  await page.setContent(bannerHtml(o), { waitUntil: 'load' })
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: join(root, 'linkedin', `${name}.png`) })
+  console.log('wrote', `linkedin/${name}.png`)
+}
 await browser.close()
