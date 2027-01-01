@@ -18,6 +18,8 @@ export interface MeResult extends ProfileStatus {
   bio: string | null;
   privacy: string;
   createdAt: string;
+  // CALFIT's own team: ADMIN opens the admin panel in the web dashboard. NONE for everyone else.
+  platformRole: 'NONE' | 'MODERATOR' | 'ADMIN';
   gyms: Array<{ gymId: string; gymName: string; role: string; status: string }>;
 }
 
@@ -45,6 +47,7 @@ export class MeService {
         dateOfBirth: true,
         profileCompletedAt: true,
         createdAt: true,
+        platformRole: true,
         parentalConsent: { select: { guardianPhone: true, verifiedAt: true } },
         gymMemberships: {
           where: { status: { in: ['INVITED', 'PENDING', 'ACTIVE'] } },
@@ -85,6 +88,7 @@ export class MeService {
       bio: user.bio,
       privacy: user.privacy,
       createdAt: user.createdAt.toISOString(),
+      platformRole: user.platformRole,
       gyms: user.gymMemberships.map((m) => ({
         gymId: m.gymId,
         gymName: m.gym.name,

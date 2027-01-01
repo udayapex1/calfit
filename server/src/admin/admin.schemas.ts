@@ -46,3 +46,24 @@ export const userStatusSchema = z.strictObject({
   reason: z.string().trim().min(3).max(200),
 });
 export type UserStatusDto = z.infer<typeof userStatusSchema>;
+
+// A payment to CALFIT made outside the app (UPI or bank transfer), recorded by an admin.
+export const recordPaymentSchema = z.strictObject({
+  months: z.number().int().min(1).max(24),
+  amount: z.number().min(0).max(1_000_000).optional(), // default: the gym's monthly price times months
+  method: z.enum(['UPI', 'BANK_TRANSFER', 'CASH', 'CARD', 'OTHER']),
+  reference: z.string().trim().min(1).max(100).optional(),
+  note: z.string().trim().min(1).max(200).optional(),
+});
+export type RecordPaymentDto = z.infer<typeof recordPaymentSchema>;
+
+export const listUsersSchema = z.object({
+  q: z.string().trim().min(2).max(80).optional(), // part of the name, username or email
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'DELETED']).optional(),
+  role: z.enum(['NONE', 'MODERATOR', 'ADMIN']).optional(),
+  limit,
+  cursor,
+});
+export type ListUsersQuery = z.infer<typeof listUsersSchema>;
+
+export const activitySchema = z.object({ limit, cursor });

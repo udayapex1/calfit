@@ -34,7 +34,12 @@ export class GymAccessService {
       where: { gymId, userId, status: 'ACTIVE' },
       select: {
         role: true,
-        gym: { select: { status: true, subscription: { select: { status: true, trialEndsAt: true } } } },
+        gym: {
+          select: {
+            status: true,
+            subscription: { select: { status: true, trialEndsAt: true, currentPeriodEnd: true, graceEndsAt: true } },
+          },
+        },
       },
     });
     const first = rows[0];

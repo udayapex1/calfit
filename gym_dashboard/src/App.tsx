@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import {
-  Building2, CalendarCheck, ChevronsUpDown, ClipboardList, Dumbbell, House, IndianRupee, LayoutGrid, LogOut, Megaphone, MessageSquareText, MessagesSquare, Newspaper, QrCode, UserRoundCheck, Users, UsersRound, type LucideIcon,
+  Building2, CalendarCheck, ChevronsUpDown, ClipboardList, Dumbbell, House, IndianRupee, LayoutGrid, LogOut, Megaphone, MessageSquareText, MessagesSquare, Newspaper, QrCode, ShieldCheck, UserRoundCheck, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { signOut, useMe, useSignedIn } from './api'
@@ -28,6 +28,7 @@ const GymSettings = lazy(() => import('./pages/GymSettings'))
 const CheckInScreen = lazy(() => import('./pages/CheckInScreen'))
 const CreateGym = lazy(() => import('./pages/CreateGym'))
 const SetupProfile = lazy(() => import('./pages/SetupProfile'))
+const AdminApp = lazy(() => import('./admin/AdminApp'))
 
 type NavItem = [path: string, label: string, icon: LucideIcon]
 const NAV: NavItem[] = [
@@ -108,6 +109,7 @@ function Shell({ parts, params }: { parts: string[]; params: URLSearchParams }) 
             <span className="min-w-0 flex-1"><span className="block text-xs text-white/60">Managing</span><span className="block truncate font-bold">{gym.data?.name ?? '…'}</span></span><ChevronsUpDown size={16} />
           </button>
           <nav aria-label="Main" className="no-scrollbar flex-1 space-y-0.5 overflow-y-auto">{NAV.map((n) => navLink(n))}</nav>
+          {me?.platformRole === 'ADMIN' && <a href="#/admin" className="flex min-h-11 items-center gap-3 rounded-full bg-lav px-4 text-sm font-extrabold text-ink"><ShieldCheck size={19} />CALFIT admin</a>}
           <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white/10 p-2">
             <Avatar name={me?.name} url={me?.avatarUrl} size={34} />
             <span className="min-w-0 flex-1 truncate text-sm font-bold">{me?.name ?? me?.email}</span>
@@ -134,6 +136,7 @@ function Shell({ parts, params }: { parts: string[]; params: URLSearchParams }) 
         <button type="button" aria-label="All pages" onClick={() => setMenu(true)} className="relative grid size-14 place-items-center rounded-full text-white"><LayoutGrid size={22} />{pending > 0 && <span className="absolute right-3 top-3 size-2.5 rounded-full bg-lemon" />}</button>
       </nav>
       <Modal open={menu} onClose={() => setMenu(false)} title="All pages">
+        {me?.platformRole === 'ADMIN' && <a href="#/admin" onClick={() => setMenu(false)} className="mb-3 flex min-h-12 items-center justify-center gap-2 rounded-3xl bg-lav font-extrabold"><ShieldCheck size={18} />CALFIT admin</a>}
         <ul className="grid grid-cols-3 gap-2">{NAV.map(([path, label, Icon]) => <li key={path}><a href={`#${path}`} onClick={() => setMenu(false)} className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-3xl px-1 text-center text-xs font-bold ${section === path ? 'bg-ink text-white' : 'bg-white'}`}><Icon size={20} />{label}</a></li>)}</ul>
         <Button variant="light" className="mt-4 w-full" icon={LogOut} onClick={() => void signOut()}>Sign out</Button>
       </Modal>
@@ -163,6 +166,8 @@ export default function App() {
   if (!signedIn) body = <Login />
   else if (me.error) body = <main className="grid min-h-screen place-items-center p-4"><div className="w-full max-w-md space-y-3"><ErrorBox error={me.error} onRetry={me.refetch} /><Button variant="light" className="w-full" onClick={() => void signOut()}>Sign out</Button></div></main>
   else if (!me.data) body = <main className="grid min-h-screen place-items-center"><span className="flex flex-col items-center gap-3"><Mark size={56} /><Spinner label="Loading your gyms. The first load can take up to a minute." /></span></main>
+  // CALFIT admins: the admin panel at #/admin, and as the start page when they own no gym.
+  else if (me.data.platformRole === 'ADMIN' && (parts[0] === 'admin' || (!parts.length && !ownedGyms(me.data).length))) body = <Suspense fallback={<Spinner />}><AdminApp parts={parts.length ? parts : ['admin']} params={params} /></Suspense>
   else if (!me.data.profileCompleted && !ownedGyms(me.data).length) body = <Suspense fallback={<Spinner />}><SetupProfile me={me.data} /></Suspense>
   else if (parts[0] === 'qr' && ownedGyms(me.data).length) body = <Suspense fallback={<Spinner />}><CheckInScreen /></Suspense>
   else if (!ownedGyms(me.data).length) body = <NoGym />

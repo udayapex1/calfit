@@ -47,7 +47,7 @@ export class AdminReportsService {
   }
 
   // Answers every open report about the same thing at once.
-  async resolve(reportId: string, { action, note }: ResolveReportDto, ip: string | undefined) {
+  async resolve(reportId: string, { action, note }: ResolveReportDto, ip: string | undefined, actorId: string | null = null) {
     const report = isUuid(reportId) ? await this.prisma.report.findUnique({ where: { id: reportId } }) : null;
     if (!report) throw reportNotFound();
     const { targetType, targetId } = report;
@@ -58,7 +58,12 @@ export class AdminReportsService {
     const resolved = await this.prisma.$transaction(async (tx) => {
       const done = await tx.report.updateMany({
         where: { targetType, targetId, status: { in: ['OPEN', 'REVIEWING'] } },
-        data: { status: action === 'DISMISS' ? 'DISMISSED' : 'ACTIONED', actionTaken: note ? `${action}: ${note}` : action, reviewedAt: new Date() },
+        data: {
+          status: action === 'DISMISS' ? 'DISMISSED' : 'ACTIONED',
+          actionTaken: note ? `${action}: ${note}` : action,
+          reviewedAt: new Date(),
+          reviewedById: actorId,
+        },
       });
       if (done.count === 0) throw conflict('REPORT_ALREADY_RESOLVED', 'This report has been answered already.');
       let userId: string | null = targetType === 'USER' ? targetId : null;
@@ -81,7 +86,7 @@ export class AdminReportsService {
       }
       await tx.auditLog.create({
         data: {
-          actorId: null, // the shared admin key, not a person
+          actorId, // null for the shared admin key
           action: `report.${action.toLowerCase()}`,
           entityType: targetType.toLowerCase(),
           entityId: targetId,
@@ -96,7 +101,8 @@ export class AdminReportsService {
   }
 
   // The way back from a suspension. A suspended person cannot use the app, and nothing of theirs is deleted.
-  async setUserStatus(userId: string, { status, reason }: UserStatusDto, ip: string | undefined) {
+  async setUserStatus(userId: string, { status, reason }: UserStatusDto, ip: string | undefined, actorId: string | null = null) {
+    if (actorId !== null && actorId === userId) throw conflict('CANNOT_CHANGE_SELF', 'You cannot suspend your own account.');
     const user = isUuid(userId) ? await this.prisma.user.findFirst({ where: { id: userId, status: { not: 'DELETED' } }, select: { id: true } }) : null;
     if (!user) throw userNotFound();
     await this.prisma.$transaction(async (tx) => {
@@ -104,7 +110,7 @@ export class AdminReportsService {
       if (changed.count === 0) return;
       await tx.auditLog.create({
         data: {
-          actorId: null,
+          actorId,
           action: status === 'SUSPENDED' ? 'user.admin_suspended' : 'user.admin_reactivated',
           entityType: 'user',
           entityId: userId,

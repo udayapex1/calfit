@@ -44,4 +44,18 @@ describe('effectiveSubscriptionStatus', () => {
     }
     expect(effectiveSubscriptionStatus(null, now)).toBeNull();
   });
+
+  it('moves a paid period to GRACE when it ends and to READ_ONLY when grace ends', () => {
+    const paid = (end: string, grace: string, status = 'ACTIVE') => ({
+      status, trialEndsAt: at('2026-01-01T00:00:00.000Z'), currentPeriodEnd: at(end), graceEndsAt: at(grace),
+    });
+    expect(effectiveSubscriptionStatus(paid('2026-12-20T00:00:00.000Z', '2026-12-27T00:00:00.000Z'), now)).toBe('ACTIVE');
+    expect(effectiveSubscriptionStatus(paid('2026-12-10T00:00:00.000Z', '2026-12-17T00:00:00.000Z'), now)).toBe('GRACE');
+    expect(effectiveSubscriptionStatus(paid('2026-12-01T00:00:00.000Z', '2026-12-08T00:00:00.000Z'), now)).toBe('READ_ONLY');
+    expect(effectiveSubscriptionStatus(paid('2026-12-01T00:00:00.000Z', '2026-12-08T00:00:00.000Z', 'GRACE'), now)).toBe('READ_ONLY');
+  });
+
+  it('keeps an ACTIVE gym without a paid period (set by an admin) active', () => {
+    expect(effectiveSubscriptionStatus({ status: 'ACTIVE', currentPeriodEnd: null, graceEndsAt: null }, now)).toBe('ACTIVE');
+  });
 });

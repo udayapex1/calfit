@@ -1377,6 +1377,11 @@ model GymInvoice {
   periodStart       DateTime      @db.Date
   periodEnd         DateTime      @db.Date
   providerPaymentId String? // Razorpay etc. (billing is Phase 2)
+  // A payment the CALFIT team recorded by hand (UPI or bank transfer to CALFIT), before online billing.
+  method            PaymentMethod?
+  reference         String? // UPI or bank reference
+  note              String?
+  recordedById      String?       @db.Uuid // the admin who recorded it, plain id
   paidAt            DateTime?
   createdAt         DateTime      @default(now())
 

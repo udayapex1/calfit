@@ -24,12 +24,20 @@ export function trialHasExpired(status: string | null | undefined, trialEndsAt: 
 }
 
 // The status to act on and to show: a TRIAL whose time is up counts as READ_ONLY from that moment, even before the
-// scheduled job has stored it. Null when the gym has no subscription row.
+// scheduled job has stored it. A paid period works the same way when its dates are given: past currentPeriodEnd an
+// ACTIVE gym is in GRACE, and past graceEndsAt it is READ_ONLY. Null when the gym has no subscription row.
 export function effectiveSubscriptionStatus(
-  subscription: { status: string; trialEndsAt?: Date | null } | null | undefined,
+  subscription:
+    | { status: string; trialEndsAt?: Date | null; currentPeriodEnd?: Date | null; graceEndsAt?: Date | null }
+    | null
+    | undefined,
   now = new Date(),
 ): string | null {
   if (!subscription) return null;
-  return trialHasExpired(subscription.status, subscription.trialEndsAt, now) ? 'READ_ONLY' : subscription.status;
+  if (trialHasExpired(subscription.status, subscription.trialEndsAt, now)) return 'READ_ONLY';
+  const { status, currentPeriodEnd, graceEndsAt } = subscription;
+  const past = (d: Date | null | undefined) => d instanceof Date && d.getTime() <= now.getTime();
+  if ((status === 'ACTIVE' || status === 'GRACE') && past(graceEndsAt)) return 'READ_ONLY';
+  if (status === 'ACTIVE' && past(currentPeriodEnd)) return 'GRACE';
+  return status;
 }
-

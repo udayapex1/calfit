@@ -16,6 +16,7 @@ const row = {
   profileCompletedAt: new Date('2026-11-01T00:00:00.000Z') as Date | null,
   parentalConsent: null,
   createdAt: new Date('2026-10-30T00:00:00.000Z'),
+  platformRole: 'NONE',
   gymMemberships: [
     { gymId: 'gym-1', role: 'MEMBER', status: 'ACTIVE', gym: { name: "Gold's Gym" } },
     { gymId: 'gym-2', role: 'OWNER', status: 'ACTIVE', gym: { name: 'CALFIT Test Gym' } },
@@ -64,6 +65,11 @@ describe('MeService.getMe', () => {
     expect(me.dateOfBirth).toBeNull();
   });
 
+  it('tells the dashboard whether the person is a CALFIT admin', async () => {
+    const { service } = setup({ ...row, platformRole: 'ADMIN' });
+    expect((await service.getMe('user-1')).platformRole).toBe('ADMIN');
+  });
+
   it('returns only the public-safe field set', async () => {
     const { service } = setup(row);
     const me = await service.getMe('user-1');
@@ -82,6 +88,7 @@ describe('MeService.getMe', () => {
         'name',
         'phone',
         'phoneVerified',
+        'platformRole',
         'privacy',
         'profileCompleted',
         'profileNextStep',

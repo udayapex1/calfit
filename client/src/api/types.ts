@@ -36,7 +36,7 @@ export interface Profile {
 export interface Membership { gymId: string; gymName: string; role: Role; status: 'INVITED' | 'PENDING' | 'ACTIVE' }
 /** phone is optional: null until the person adds and verifies one (Account > Mobile number). */
 /** smsAvailable is false while the server sends no text messages: no phone number can be added, and under-18s cannot sign up. */
-export interface Me extends Profile { phone: string | null; phoneVerified: boolean; email: string | null; smsAvailable: boolean; avatarUrl: string | null; createdAt: Instant; gyms: Membership[] }
+export interface Me extends Profile { phone: string | null; phoneVerified: boolean; email: string | null; smsAvailable: boolean; avatarUrl: string | null; createdAt: Instant; gyms: Membership[]; platformRole?: 'NONE' | 'MODERATOR' | 'ADMIN' }
 
 // Gyms
 

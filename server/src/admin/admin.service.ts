@@ -13,7 +13,7 @@ export class AdminService {
 
   // Pilot control, in place of SQL edits. Giving a READ_ONLY gym a future trialEndsAt without a status puts it back on
   // TRIAL: the lifecycle job has usually stored READ_ONLY by then, and moving the date alone would change nothing.
-  async updateSubscription(gymId: string, update: SubscriptionUpdate, ip?: string) {
+  async updateSubscription(gymId: string, update: SubscriptionUpdate, ip?: string, actorId: string | null = null) {
     const now = new Date();
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.gymSubscription.findUnique({ where: { gymId }, select: { status: true, trialEndsAt: true } });
@@ -36,7 +36,7 @@ export class AdminService {
       });
       await tx.auditLog.create({
         data: {
-          actorId: null, // the shared admin key, not a person
+          actorId, // null for the shared admin key
           gymId,
           action: 'subscription.admin_updated',
           entityType: 'gym_subscription',

@@ -18,7 +18,7 @@ const GYM_SELECT = {
   city: true,
   status: true,
   createdAt: true,
-  subscription: { select: { status: true, trialEndsAt: true, currentPeriodEnd: true } },
+  subscription: { select: { status: true, trialEndsAt: true, currentPeriodEnd: true, graceEndsAt: true, pricePerMonth: true } },
   members: {
     where: { role: 'OWNER', status: 'ACTIVE' },
     select: { user: { select: { id: true, name: true, phone: true } } },
@@ -47,6 +47,8 @@ function toGymView(gym: GymRow, now: Date) {
           trialEndsAt: sub.trialEndsAt,
           trialDaysLeft: status === 'TRIAL' ? trialDaysLeft(sub.trialEndsAt, now) : null,
           currentPeriodEnd: sub.currentPeriodEnd,
+          graceEndsAt: sub.graceEndsAt,
+          pricePerMonth: Number(sub.pricePerMonth),
         }
       : null,
   };
@@ -54,9 +56,14 @@ function toGymView(gym: GymRow, now: Date) {
 
 // The same rule as effectiveSubscriptionStatus, as a filter.
 function subscriptionFilter(status: NonNullable<ListGymsQuery['subscriptionStatus']>, now: Date): Prisma.GymSubscriptionWhereInput {
+  const graceOver = { graceEndsAt: { lte: now } };
+  const graceLeft = { OR: [{ graceEndsAt: null }, { graceEndsAt: { gt: now } }] };
   if (status === 'TRIAL') return { status, trialEndsAt: { gt: now } };
-  if (status === 'READ_ONLY') return { OR: [{ status }, { status: 'TRIAL', trialEndsAt: { lte: now } }] };
-  return { status };
+  if (status === 'READ_ONLY') {
+    return { OR: [{ status }, { status: 'TRIAL', trialEndsAt: { lte: now } }, { status: { in: ['ACTIVE', 'GRACE'] }, ...graceOver }] };
+  }
+  if (status === 'GRACE') return { AND: [graceLeft, { OR: [{ status }, { status: 'ACTIVE', currentPeriodEnd: { lte: now } }] }] };
+  return { status, AND: [graceLeft, { OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }] }] };
 }
 
 function page<T extends { id: string }>(rows: T[], limit: number): { rows: T[]; nextCursor: string | null } {
@@ -128,14 +135,14 @@ export class AdminGymsService {
 
   // Suspending hides the gym from preview and joining, and stops writes, check-ins and reminders. Nothing is deleted.
   // Asking for the status the gym already has changes and records nothing.
-  async setStatus(gymId: string, { status, reason }: GymStatusDto, ip?: string) {
+  async setStatus(gymId: string, { status, reason }: GymStatusDto, ip?: string, actorId: string | null = null) {
     if (!isUuid(gymId)) throw gymNotFound();
     await this.prisma.$transaction(async (tx) => {
       const changed = await tx.gym.updateMany({ where: { id: gymId, status: { not: status } }, data: { status } });
       if (changed.count === 0) return; // already so, or no such gym: get() below tells them apart
       await tx.auditLog.create({
         data: {
-          actorId: null, // the shared admin key, not a person
+          actorId, // null for the shared admin key
           gymId,
           action: status === 'SUSPENDED' ? 'gym.admin_suspended' : 'gym.admin_reactivated',
           entityType: 'gym',

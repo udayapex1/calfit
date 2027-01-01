@@ -6,6 +6,8 @@ export const GYM_CODE_ATTEMPTS = 5;
 export const TRIAL_MONTHS = 2;
 export const TRIAL_PRICE_PER_MONTH = 499;
 export const MONTHLY_MESSAGE_ALLOWANCE = 1000;
+// After a paid period ends, the gym keeps working this many days before it becomes read-only.
+export const GRACE_DAYS = 7;
 
 // A rejected or removed person may ask to join the same gym again after this many days.
 export const JOIN_RETRY_AFTER_DAYS = 7;
