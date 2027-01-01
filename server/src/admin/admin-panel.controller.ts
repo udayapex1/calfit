@@ -6,6 +6,8 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { parseWith } from '../common/validation/parse-with.js';
 import { isUuid } from '../common/uuid.js';
+import { listDemoRequestsSchema, updateDemoRequestSchema } from '../demo-requests/demo-requests.schemas.js';
+import { DemoRequestsService } from '../demo-requests/demo-requests.service.js';
 import { AdminBillingService } from './admin-billing.service.js';
 import { AdminGymsService } from './admin-gyms.service.js';
 import { AdminOverviewService } from './admin-overview.service.js';
@@ -43,6 +45,7 @@ export class AdminPanelController {
     private readonly users: AdminUsersService,
     private readonly overviewService: AdminOverviewService,
     private readonly billing: AdminBillingService,
+    private readonly demos: DemoRequestsService,
   ) {}
 
   @Get('overview')
@@ -141,6 +144,22 @@ export class AdminPanelController {
   @ApiResponse({ status: 409, description: 'CANNOT_CHANGE_SELF' })
   setUserStatus(@Param('userId') userId: string, @Body() body: unknown, @CurrentUser() user: AuthUser, @ClientInfo() client: ClientDetails) {
     return this.reports.setUserStatus(userId, parseWith(userStatusSchema, body), client.ip, user.id);
+  }
+
+  @Get('demo-requests')
+  @ApiOperation({ summary: 'Demo requests from the website form, newest first' })
+  @ApiQuery({ name: 'status', required: false, enum: ['NEW', 'CONTACTED', 'CLOSED'] })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'cursor', required: false })
+  listDemoRequests(@Query() query: unknown) {
+    return this.demos.list(parseWith(listDemoRequestsSchema, query));
+  }
+
+  @Patch('demo-requests/:id')
+  @ApiOperation({ summary: 'Mark a demo request contacted or closed, or keep a note on it' })
+  @ApiResponse({ status: 404, description: 'DEMO_REQUEST_NOT_FOUND' })
+  updateDemoRequest(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
+    return this.demos.update(id, parseWith(updateDemoRequestSchema, body), user.id);
   }
 
   @Get('reports')

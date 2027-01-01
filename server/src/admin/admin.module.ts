@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DemoRequestsModule } from '../demo-requests/demo-requests.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { AdminApiKeyGuard } from './admin-api-key.guard.js';
 import { AdminBillingService } from './admin-billing.service.js';
@@ -12,7 +13,7 @@ import { AdminService } from './admin.service.js';
 import { PlatformAdminGuard } from './platform-admin.guard.js';
 
 @Module({
-  imports: [MediaModule],
+  imports: [MediaModule, DemoRequestsModule],
   controllers: [AdminController, AdminPanelController],
   providers: [
     AdminApiKeyGuard,

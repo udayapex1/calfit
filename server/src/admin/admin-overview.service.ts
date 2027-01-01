@@ -9,7 +9,7 @@ import type { activitySchema } from './admin.schemas.js';
 const DAY = 86_400_000;
 const ADMIN_ACTIONS = [
   'gym.admin_suspended', 'gym.admin_reactivated', 'subscription.admin_updated', 'subscription.payment_recorded',
-  'user.admin_suspended', 'user.admin_reactivated',
+  'user.admin_suspended', 'user.admin_reactivated', 'demo_request.updated',
 ];
 const SERIES_DAYS = 30;
 const istToday = (now: Date) => new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
@@ -28,7 +28,7 @@ export class AdminOverviewService {
     const live = { status: { not: 'DELETED' as const } };
 
     const [users, users7, users30, suspended, gyms, gymsSuspended, members, checkInsToday, posts7, openReports,
-      subscriptions, checkInDays, signupDays, paidMonth, paidAll] = await Promise.all([
+      subscriptions, checkInDays, signupDays, paidMonth, paidAll, newDemos] = await Promise.all([
       this.prisma.user.count({ where: live }),
       this.prisma.user.count({ where: { ...live, createdAt: { gte: new Date(now.getTime() - 7 * DAY) } } }),
       this.prisma.user.count({ where: { ...live, createdAt: { gte: new Date(now.getTime() - 30 * DAY) } } }),
@@ -55,6 +55,7 @@ export class AdminOverviewService {
         FROM users WHERE "createdAt" >= ${since} AND status <> 'DELETED' GROUP BY 1`,
       this.prisma.gymInvoice.aggregate({ where: { status: 'PAID', paidAt: { gte: month.start, lt: month.end } }, _sum: { amount: true } }),
       this.prisma.gymInvoice.aggregate({ where: { status: 'PAID' }, _sum: { amount: true } }),
+      this.prisma.demoRequest.count({ where: { status: 'NEW' } }),
     ]);
 
     const plans = { TRIAL: 0, ACTIVE: 0, GRACE: 0, READ_ONLY: 0 } as Record<string, number>;
@@ -85,7 +86,7 @@ export class AdminOverviewService {
       users: { total: users, new7Days: users7, new30Days: users30, suspended },
       gyms: { total: gyms, suspended: gymsSuspended, plans },
       members: { active: members },
-      activity: { checkInsToday, posts7Days: posts7, openReports },
+      activity: { checkInsToday, posts7Days: posts7, openReports, newDemoRequests: newDemos },
       revenue: {
         monthlyRecurring,
         collectedThisMonth: Number(paidMonth._sum.amount ?? 0),

@@ -2,6 +2,8 @@ import { APP_GUARD, Reflector } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 import { AdminApiKeyGuard } from '../admin/admin-api-key.guard.js';
 import { AdminController } from '../admin/admin.controller.js';
+import { AdminPanelController } from '../admin/admin-panel.controller.js';
+import { DemoRequestsController } from '../demo-requests/demo-requests.controller.js';
 import { AppController } from '../app.controller.js';
 import { HealthController } from '../health/health.controller.js';
 import { AuthMeController } from './auth-me.controller.js';
@@ -25,6 +27,18 @@ const reflector = new Reflector();
 const isPublic = (target: object): boolean => reflector.get(IS_PUBLIC_KEY, target as () => void) === true;
 
 describe('public routes', () => {
+  it('keeps the website demo form public, and nothing else in its controller', () => {
+    expect(isPublic(DemoRequestsController.prototype.create)).toBe(true);
+    expect(Object.getOwnPropertyNames(DemoRequestsController.prototype).sort()).toEqual(['constructor', 'create']);
+  });
+
+  it('keeps every admin panel route behind sign-in (and the admin guard)', () => {
+    expect(isPublic(AdminPanelController)).toBe(false);
+    for (const name of Object.getOwnPropertyNames(AdminPanelController.prototype).filter((n) => n !== 'constructor')) {
+      expect([name, isPublic((AdminPanelController.prototype as unknown as Record<string, object>)[name]!)]).toEqual([name, false]);
+    }
+  });
+
   it('keeps Google sign-in public, and has no phone login', () => {
     expect(isPublic(AuthController.prototype.google)).toBe(true);
     expect(Object.getOwnPropertyNames(AuthController.prototype).sort()).toEqual(['constructor', 'google']);

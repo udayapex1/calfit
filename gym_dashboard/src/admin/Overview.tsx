@@ -1,4 +1,4 @@
-import { Building2, CalendarCheck, CheckCircle2, Flag, UserPlus, Users } from 'lucide-react'
+import { Building2, CalendarCheck, CheckCircle2, Flag, Inbox, UserPlus, Users } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { go, plural, rupees } from '../lib'
 import { Button, Card, Empty, H2, Head, Loaded, Stat } from '../ui'
@@ -64,6 +64,12 @@ export default function Overview() {
                 </div>
 
                 <div className="space-y-5">
+                  {d.activity.newDemoRequests > 0 && (
+                    <Card tone="lemon" className="flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2 font-extrabold"><Inbox size={18} />{plural(d.activity.newDemoRequests, 'new demo request')}</span>
+                      <Button sm onClick={() => go('/admin/demos')}>Open</Button>
+                    </Card>
+                  )}
                   {d.activity.openReports > 0 && (
                     <Card tone="danger" className="flex items-center justify-between gap-3">
                       <span className="flex items-center gap-2 font-extrabold"><Flag size={18} />{plural(d.activity.openReports, 'open report')}</span>

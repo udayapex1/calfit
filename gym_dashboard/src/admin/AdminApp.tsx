@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, Building2, Flag, History, LayoutDashboard, LogOut, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Building2, Flag, History, Inbox, LayoutDashboard, LogOut, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { signOut, useMe } from '../api'
 import { ownedGyms } from '../lib'
@@ -12,10 +12,12 @@ const Users_ = lazy(() => import('./Users'))
 const UserDetail = lazy(() => import('./UserDetail'))
 const Reports = lazy(() => import('./Reports'))
 const Activity = lazy(() => import('./Activity'))
+const Demos = lazy(() => import('./Demos'))
 
 type NavItem = [path: string, label: string, icon: LucideIcon]
 const NAV: NavItem[] = [
   ['/admin', 'Overview', LayoutDashboard],
+  ['/admin/demos', 'Demo requests', Inbox],
   ['/admin/gyms', 'Gyms', Building2],
   ['/admin/users', 'People', Users],
   ['/admin/reports', 'Reports', Flag],
@@ -30,6 +32,7 @@ function page(parts: string[], params: URLSearchParams) {
     case 'users': return b ? <UserDetail key={b} userId={b} /> : <Users_ />
     case 'reports': return <Reports />
     case 'activity': return <Activity />
+    case 'demos': return <Demos />
     default: return <Card><h1 className="text-2xl font-extrabold">Page not found</h1><Button className="mt-3" onClick={() => { window.location.hash = '/admin' }}>Back to overview</Button></Card>
   }
 }

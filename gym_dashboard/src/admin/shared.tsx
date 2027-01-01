@@ -13,6 +13,8 @@ export const PLAN: Record<PlanStatus, [label: string, tone: Tone]> = {
 export const PlanTag = ({ status }: { status: PlanStatus | null | undefined }) =>
   status ? <Tag tone={PLAN[status][1]}>{PLAN[status][0]}</Tag> : <Tag>No plan</Tag>
 
+export const DEMO = { NEW: 'New', CONTACTED: 'Contacted', CLOSED: 'Closed' } as const
+
 export const METHOD: Record<PayMethod, string> = { UPI: 'UPI', BANK_TRANSFER: 'Bank transfer', CASH: 'Cash', CARD: 'Card', OTHER: 'Other' }
 
 /** "12 Feb 2027" in IST. */
@@ -36,6 +38,7 @@ export function describe(e: AuditEntry): string {
     case 'gym.admin_reactivated': return `Reactivated the gym: ${s('reason')}`
     case 'user.admin_suspended': return `Suspended a person: ${s('reason')}`
     case 'user.admin_reactivated': return `Reactivated a person: ${s('reason')}`
+    case 'demo_request.updated': return `Demo request from ${s('gymName')}: ${DEMO[s('toStatus') as keyof typeof DEMO] ?? s('toStatus')}`
     default:
       if (e.action.startsWith('report.')) {
         const what = e.action.slice(7).replace('_', ' ')

@@ -6,7 +6,7 @@ export interface Overview {
   users: { total: number; new7Days: number; new30Days: number; suspended: number }
   gyms: { total: number; suspended: number; plans: Record<PlanStatus, number> }
   members: { active: number }
-  activity: { checkInsToday: number; posts7Days: number; openReports: number }
+  activity: { checkInsToday: number; posts7Days: number; openReports: number; newDemoRequests: number }
   revenue: { monthlyRecurring: number; collectedThisMonth: number; collectedAllTime: number }
   attention: { gymId: string; name: string; city: string | null; status: PlanStatus; daysLeft: number | null; until: string | null }[]
   last30Days: { date: string; checkIns: number; signups: number }[]
@@ -109,3 +109,19 @@ export interface Report {
 }
 export interface ReportPost { id: string; kind: string; caption: string | null; status: string; createdAt: string; media: { url: string }[]; author: Person }
 export interface ReportComment { id: string; postId: string; body: string; status: string; createdAt: string; author: Person }
+
+export interface DemoRequest {
+  id: string
+  name: string
+  gymName: string
+  phone: string
+  email: string | null
+  city: string | null
+  members: string | null
+  message: string | null
+  source: string | null
+  status: 'NEW' | 'CONTACTED' | 'CLOSED'
+  adminNote: string | null
+  contactedAt: string | null
+  createdAt: string
+}

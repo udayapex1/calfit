@@ -31,6 +31,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { TrainersModule } from './trainers/trainers.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { DemoRequestsModule } from './demo-requests/demo-requests.module.js';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { AdminModule } from './admin/admin.module.js';
     FeeRemindersModule,
     NotificationsModule,
     AdminModule,
+    DemoRequestsModule,
   ],
   controllers: [AppController],
   providers: [
